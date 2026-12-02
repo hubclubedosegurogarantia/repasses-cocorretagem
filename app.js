@@ -1323,7 +1323,7 @@ function demDados(){
   const perPg=pago&&quandoPg?(dts.length===1?`Pagamento realizado em ${quandoPg}`:`Pagamentos realizados de ${quandoPg}`):"";
   lsSet("demLocal",D.local||"");
   return {...T,perPg,pago,quandoPg,nome:D.nome,cnpj:D.cnpj?fmtCnpj(D.cnpj):"",rep:D.rep.trim(),pix:D.pix.trim(),local:(D.local||"").trim(),dataBR:`${d}/${m}/${a}`,
-    titulo:`Demonstrativo de Pagamento ${curto} ${d}${m}${a}`,arquivo:`Demonstrativo_de_Pagamento_${curto.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9-]+/g,"_")}_${d}${m}${a}`,
+    titulo:"Demonstrativo de Pagamento",razao:MAI(D.nome||""),arquivo:`Demonstrativo_de_Pagamento_${MAI(D.nome||curto).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)}_${d}${m}${a}`,
     linhas:T.it.map(x=>({apolice:x.apolice||"",parcela:x.parcelas_total>1?`${x.parcela_num}/${x.parcelas_total}`:String(x.parcela_num||1),cliente:x.tomador||"",
       premio:Number(x.premio)||0,com:(Number(x.comissao_pct)||0)/100,vcom:comissaoDe(x),rep:(Number(x.repasse_pct)||0)/100,vrep:Number(x.valor_repasse)||0,pg:x.data_pagamento?dateBR(x.data_pagamento):""}))};
 }
@@ -1351,8 +1351,9 @@ async function demDoc(X){
   const caixa=(x,y,w,h,t,al)=>{doc.setFillColor(...COR.gray);doc.rect(x,y,w,h,"F");if(t){doc.setFontSize(9);doc.text(String(t),al==="right"?x+w-1.5:x+1.5,y+h-1.8,{align:al||"left",maxWidth:w-3})}};
   const ouro=y=>{doc.setDrawColor(...COR.gold);doc.setLineWidth(0.6);doc.line(M,y,W-M,y)};
   if(logo)doc.addImage(logo,"PNG",M,8,76,21.3);
-  doc.setFont("helvetica","bold");doc.setFontSize(14);doc.text(X.titulo,(M+80+W-M)/2,X.perPg?18:21,{align:"center",maxWidth:W-M-(M+84)});
-  if(X.perPg){doc.setFont("helvetica","bold");doc.setFontSize(10.5);doc.setTextColor(8,98,86);doc.text(X.perPg,(M+80+W-M)/2,25.5,{align:"center"});doc.setTextColor(0);doc.setFont("helvetica","normal")}
+  {const cx=(M+80+W-M)/2,mw=W-M-(M+84)-(X.pago?26:0);let rz=X.razao||"";doc.setFont("helvetica","bold");doc.setFontSize(10);while(rz.length>4&&doc.getTextWidth(rz)>mw)rz=rz.slice(0,-2).trimEnd()+"…";
+    doc.setFontSize(14);doc.text(X.titulo,cx,X.perPg?14.5:17,{align:"center"});doc.setFontSize(10);doc.text(rz,cx,X.perPg?20.5:23,{align:"center"});doc.setFont("helvetica","normal")}
+  if(X.perPg){doc.setFont("helvetica","bold");doc.setFontSize(10.5);doc.setTextColor(8,98,86);doc.text(X.perPg,(M+80+W-M)/2,26.5,{align:"center"});doc.setTextColor(0);doc.setFont("helvetica","normal")}
   if(X.pago){doc.setDrawColor(8,98,86);doc.setLineWidth(0.7);doc.roundedRect(W-M-24,10,24,9,1.5,1.5,"S");doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(8,98,86);doc.text("PAGO",W-M-12,16.3,{align:"center"});doc.setTextColor(0);doc.setFont("helvetica","normal")}
   let y=34;barra(y,"Dados do Corretor");y+=6;
   doc.setFontSize(9);doc.text("Nome | Razão Social",M+1,y+4.2);doc.text("CNPJ | CPF",col2+1,y+4.2);y+=5.5;
@@ -1395,7 +1396,7 @@ async function demXlsx(btn){
   const fnt={name:"Calibri",size:11};
   if(logo){const id=wb.addImage({base64:logo,extension:"png"});ws.addImage(id,{tl:{col:0,row:0},ext:{width:300,height:84},editAs:"oneCell"})}
   for(let r=1;r<=5;r++)ws.getRow(r).height=17;
-  ws.mergeCells("D2:H4");const t=ws.getCell("D2");if(X.pago){ws.mergeCells("I2:I3");const st=ws.getCell("I2");const gb={style:"medium",color:{argb:"FF086256"}};st.value="PAGO";st.font={name:"Arial",size:13,bold:true,color:{argb:"FF086256"}};st.alignment={horizontal:"center",vertical:"middle"};st.border={top:gb,left:gb,bottom:gb,right:gb}}t.value=X.perPg?{richText:[{text:X.titulo+"\n",font:{name:"Arial",size:14,bold:true}},{text:X.perPg,font:{name:"Calibri",size:11}}]}:X.titulo;t.font={name:"Arial",size:14,bold:true};t.alignment={horizontal:"center",vertical:"middle",wrapText:true};
+  ws.mergeCells("D2:H4");const t=ws.getCell("D2");if(X.pago){ws.mergeCells("I2:I3");const st=ws.getCell("I2");const gb={style:"medium",color:{argb:"FF086256"}};st.value="PAGO";st.font={name:"Arial",size:13,bold:true,color:{argb:"FF086256"}};st.alignment={horizontal:"center",vertical:"middle"};st.border={top:gb,left:gb,bottom:gb,right:gb}}t.value={richText:[{text:X.titulo+"\n",font:{name:"Arial",size:14,bold:true}},{text:(X.razao||"")+(X.perPg?"\n":""),font:{name:"Arial",size:10,bold:true}},...(X.perPg?[{text:X.perPg,font:{name:"Calibri",size:11,color:{argb:"FF086256"}}}]:[])]};t.font={name:"Arial",size:14,bold:true};t.alignment={horizontal:"center",vertical:"middle",wrapText:true};
   const barra=(r,txt)=>{ws.mergeCells(`A${r}:${L}${r}`);const c=ws.getCell(`A${r}`);c.value=txt;c.fill=fill(COR.navy);c.font={...fnt,bold:true,color:{argb:"FFFFFFFF"}};c.alignment={horizontal:"center"}};
   const cel=(ref,v,o)=>{const c=ws.getCell(ref);c.value=v;c.font=fnt;Object.assign(c,o||{});return c};
   const linhaOuro=r=>{for(let c=1;c<=NC;c++){const x=ws.getRow(r).getCell(c);x.border={...(x.border||{}),bottom:ouroB}}};
@@ -2040,14 +2041,13 @@ function demEnvioPadrao(X){
   if(X.pago){
     const quando=X.quandoPg;
     assunto=`DEMONSTRATIVO DE PAGAMENTO DE COMISSÃO | ${MAI(D.nome)} | ${quando.replace(" a "," A ")} | CLUBE DO SEGURO GARANTIA`;
-    abre=varios?`Informamos que realizamos, entre ${quando.replace(" a "," e ")}, o pagamento de ${money(X.total)} referente às comissões de cocorretagem ${ref}.`
-      :`Informamos que realizamos, em ${quando}, o pagamento de ${money(X.total)} referente às comissões de cocorretagem ${ref}.`;
+    abre=varios?`Informamos que realizamos, entre ${quando.replace(" a "," e ")}, o pagamento das comissões de cocorretagem ${ref}.`
+      :`Informamos que realizamos, em ${quando}, o pagamento das comissões de cocorretagem ${ref}.`;
   }else{
     assunto=`DEMONSTRATIVO DE COMISSÃO A PAGAR | ${MAI(D.nome)} | ${X.dataBR} | CLUBE DO SEGURO GARANTIA`;
-    abre=`Segue o demonstrativo das comissões de cocorretagem a pagar, no valor de ${money(X.total)}, referente ${ref}. Assim que o pagamento for realizado, enviaremos a confirmação.`;
+    abre=`Segue o demonstrativo das comissões de cocorretagem a pagar referente ${ref}. Assim que o pagamento for realizado, enviaremos a confirmação.`;
   }
-  return {assunto,msg:[`Olá, ${curto}!`,"",abre,"",tit,...linhas,"",
-    `O demonstrativo ${X.pago?"de pagamento ":""}segue em anexo, em PDF.`,"","Qualquer dúvida, é só responder este e-mail.","","Atenciosamente,","Clube do Seguro Garantia"].join("\n")}}
+  return {assunto,msg:[`Olá, ${MAI(D.nome)}!`,"",abre].join("\n")}}
 function demEnvioAbrir(){
   demLer();const X=demDados();if(!X)return;const D=S.dem;const reg=corrReg(D.nome,D.cnpj);
   const P=demEnvioPadrao(X);const E=D.envio||{};
@@ -2070,11 +2070,24 @@ function renderDemEnvio(){
       <div class="f"><label for="dvCc">Cópia (Cc)</label><input id="dvCc" autocomplete="off" value="${esc(E.cc)}" placeholder="Separe vários e-mails com vírgula"></div>
       ${eu?`<label class="chk"><input type="checkbox" id="dvCopia"${E.copia?" checked":""}> Enviar cópia para mim (${esc(eu)})</label>`:""}
       <div class="f"><label for="dvAssunto">Assunto</label><input id="dvAssunto" value="${esc(E.assunto)}"></div>
-      <div class="f"><label for="dvMsg">Mensagem</label><textarea id="dvMsg" rows="11">${esc(E.msg)}</textarea>${E.editado?`<button type="button" class="linkbtn" data-action="demEnvioPadrao">Voltar ao texto pronto</button>`:""}</div>
+      <div class="f"><label for="dvMsg">Mensagem</label><textarea id="dvMsg" rows="5">${esc(E.msg)}</textarea>
+        <span class="hint">Abaixo da mensagem, o e-mail já traz o valor em destaque, um cartão por apólice, o total e a assinatura do Clube.</span>
+        <div class="dv-links"><button type="button" class="linkbtn" data-action="demPrevia">Ver como o e-mail vai chegar</button>${E.editado?`<button type="button" class="linkbtn" data-action="demEnvioPadrao">Voltar ao texto pronto</button>`:""}</div></div>
       <div class="dv-anexo"><span class="dv-clip" aria-hidden="true">📎</span><div><b>${esc(E.arquivo)}</b><small>Demonstrativo de pagamento em PDF · ${T.it.length} parcela${T.it.length>1?"s":""} · ${money(T.saldo)}</small></div><button type="button" class="btn small" data-action="demPdf">Ver PDF</button></div>
     </div>
     <div class="p-foot"><button class="btn ghost" data-action="demEnvioVoltar">Voltar</button><span class="spacer"></span><button class="btn primary" data-action="demEnviar" id="dvBtn"${E.enviando?" disabled":""}>${E.enviando?"Enviando…":"Enviar e-mail"}</button></div>
   </aside>`}
+async function demPrevia(){
+  demEnvioLer();const D=S.dem,E=D&&D.envio;if(!E)return;const X=demDados();if(!X)return;
+  const pids=X.it.map(d=>d.pid).filter(Boolean);if(!pids.length)return;
+  const box=document.createElement("div");box.className="dv-prev";box.innerHTML=`<div class="dv-prev-in" role="dialog" aria-modal="true" aria-label="Prévia do e-mail"><div class="dv-prev-h"><b>Prévia do e-mail</b><span class="meta">${esc(E.assunto)}</span><button class="iconbtn" data-action="demPreviaFechar" aria-label="Fechar">✕</button></div><div class="dv-prev-b"><p class="meta" style="padding:20px">Montando a prévia…</p></div></div>`;
+  $("panelRoot").appendChild(box);
+  try{const {data,error}=await sb.functions.invoke("comprovante",{body:{previa:true,parcela_ids:pids,assunto:E.assunto,mensagem:E.msg}});
+    let msg=data&&data.erro;if(error&&!msg){try{const j=await error.context.json();msg=j&&j.erro}catch(_){}}
+    if(error||!data||!data.html)throw new Error(msg||"Não foi possível montar a prévia agora.");
+    const f=document.createElement("iframe");f.setAttribute("sandbox","");f.title="Prévia do e-mail";f.srcdoc=data.html;const b=box.querySelector(".dv-prev-b");b.innerHTML="";b.appendChild(f);
+  }catch(e){const b=box.querySelector(".dv-prev-b");if(b)b.innerHTML=`<p class="err-txt" style="padding:20px">${esc(e.message)}</p>`}
+}
 async function demEnviar(){
   demEnvioLer();const D=S.dem,E=D&&D.envio;if(!E)return;const X=demDados();if(!X)return;
   const para=E.para.toLowerCase();if(!EMAIL_OK(para)){toast("Informe um e-mail válido do corretor.");const i=$("dvPara");if(i)i.focus();return}
@@ -2666,6 +2679,8 @@ document.addEventListener("click",ev=>{
     case "demEnvioVoltar":demEnvioLer();S.dem.envio.enviando=false;renderDem();break;
     case "demEnvioPadrao":{demEnvioLer();const E=S.dem.envio;E.editado=false;const P=demEnvioPadrao(demDados());E.assunto=P.assunto;E.msg=P.msg;renderDemEnvio();break}
     case "demEnviar":demEnviar();break;
+    case "demPrevia":demPrevia();break;
+    case "demPreviaFechar":{const x=document.querySelector(".dv-prev");if(x)x.remove();break}
     case "fichaComp":{const x=S.corretoras.find(c=>c.id===S.ficha);const dt=t.dataset.dt;if(x&&dt){const d0=resumoCorretora(x).docs.find(d=>compElegivel(d)&&String(d.data_pagamento).slice(0,10)===dt);if(d0)openDemPago(d0,dt,{voltar:"ficha"})}break}
     case "apExtrato":if(S.editing&&S.editing.id){const id=S.editing.id;closePanel(false,true);openExtratoAp(id,{voltar:"apolice"})}break;
     case "apExtratoUlt":$("toastRoot").innerHTML="";if(S.ultimaAp)openExtratoAp(S.ultimaAp);break;
@@ -2704,7 +2719,7 @@ document.addEventListener("click",ev=>{
   }
 });
 document.addEventListener("keydown",ev=>{
-  if(ev.key==="Escape"){if(S.menuOpen){S.menuOpen=false;renderMenu()}else if(S.sideOpen){S.sideOpen=false;render()}else if(S.imp){S.imp=null;$("panelRoot").innerHTML=""}else if(S.dem)demFechar(false);else if(S.editing)closePanel(false);else if(S.ext){S.ext=null;$("panelRoot").innerHTML=""}else if(S.ficha){S.ficha=null;$("panelRoot").innerHTML=""}else if($("panelRoot").innerHTML)closePanel(false)}
+  if(ev.key==="Escape"){if(S.menuOpen){S.menuOpen=false;renderMenu()}else if(S.sideOpen){S.sideOpen=false;render()}else if(S.imp){S.imp=null;$("panelRoot").innerHTML=""}else if(document.querySelector(".dv-prev"))document.querySelector(".dv-prev").remove();else if(S.dem)demFechar(false);else if(S.editing)closePanel(false);else if(S.ext){S.ext=null;$("panelRoot").innerHTML=""}else if(S.ficha){S.ficha=null;$("panelRoot").innerHTML=""}else if($("panelRoot").innerHTML)closePanel(false)}
   if(ev.key==="Enter"&&["ceNome","ceCnpj","ceSusep","ceEmail"].includes(ev.target.id)){ev.preventDefault();cSave();return}
   if(ev.key==="Enter"&&["seNome","seRazao","seCnpj","seCom"].includes(ev.target.id)){ev.preventDefault();sSave();return}
   if(ev.key==="Enter"&&(["peNome","peCnpj","peSusep"].includes(ev.target.id)||ev.target.dataset.gi!=null)){ev.preventDefault();pSave();return}
