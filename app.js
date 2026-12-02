@@ -30,7 +30,7 @@ const sb = configured && window.supabase ? window.supabase.createClient(CFG.SUPA
 
 const today = new Date();
 const ymNow = ym(today);
-const S = {view:"boot", session:null, me:null, nomes:{}, docs:[], apolices:[], emissoras:[], emisId:null, emisMenu:false, pEdit:null, rep:{periodo:"mes",por:"corretora",open:null}, corretoras:[], seguradoras:[], ctab:"corretoras", sEdit:null, cq:"", cEdit:null, imp:null, loading:true, loadError:null,
+const S = {view:"boot", session:null, demFila:null, compPids:new Map(), comprovantes:[], me:null, nomes:{}, docs:[], apolices:[], emissoras:[], emisId:null, emisMenu:false, pEdit:null, rep:{periodo:"mes",por:"corretora",open:null}, corretoras:[], seguradoras:[], ctab:"corretoras", sEdit:null, cq:"", cEdit:null, imp:null, loading:true, loadError:null,
   month:ymNow, page:"dashboard", sideOpen:false, calDay:null, cfgL:null, tab:"pagar", det:false, editPay:null, ultimaBaixa:null, q:"", fStatus:"todos", fDir:"todos", fScope:"mes",
   editing:null, confirming:null, dem:null, ext:null, ficha:null, menuOpen:false, push:{supported:false, on:false, busy:false}, channel:null};
 
@@ -233,6 +233,7 @@ function renderEmisCard(){
 
 // ---------------- dados ----------------
 async function load(){
+  const pComp=loadComprovantes();
   const [{data,error},cr,cl,sg]=await Promise.all([painelEq(sb.from("cocorretagens").select("*, anexos(*), parcelas(*)")).order("data_emissao",{ascending:false}),sb.from("corretoras").select("*").order("nome"),painelEq(sb.from("config_lembretes").select("*")).maybeSingle(),sb.from("seguradoras").select("*").order("nome")]);
   if(!cr.error)S.corretoras=cr.data||[];
   if(cl&&cl.data)S.cfgL=cl.data;
@@ -242,6 +243,7 @@ async function load(){
   S.loadError=null;
   S.apolices=(data||[]).map(d=>({...d,anexos:(d.anexos||[]).sort((a,b)=>String(a.enviado_em).localeCompare(String(b.enviado_em))),parcelas:(d.parcelas||[]).sort((a,b)=>a.numero-b.numero)}));
   S.docs=achatar(S.apolices);
+  await pComp;
   render();
   if(S.ext&&S.ext.fase==="pronto"&&!S.editing&&!S.dem)renderExtrato();
   else if(S.ficha&&!S.editing&&!S.dem)renderFicha();
@@ -268,6 +270,7 @@ function subscribe(){
     .on("postgres_changes",{event:"*",schema:"public",table:"anexos"},again)
     .on("postgres_changes",{event:"*",schema:"public",table:"parcelas"},again)
     .on("postgres_changes",{event:"*",schema:"public",table:"corretoras"},again)
+    .on("postgres_changes",{event:"*",schema:"public",table:"comprovantes"},again)
     .on("postgres_changes",{event:"*",schema:"public",table:"seguradoras"},again)
     .on("postgres_changes",{event:"*",schema:"public",table:"emissoras"},()=>carregarEmissoras().then(()=>{renderEmisCard();render()}))
     .subscribe();
@@ -737,13 +740,13 @@ async function confirmarVarias(pids,rec){
   if(!pids.length){toast("Parcelas sem identificação. Abra a apólice para marcar.");return}
   const dt=isoDay(today);const {error}=await sb.from("parcelas").update({pago:true,data_pagamento:dt,pago_por:S.me.email}).in("id",pids);
   if(error){toast(errMsg(error));return}
-  S.ultimaBaixa={ids:pids,rec};toast(`${rec?"Recebimento":"Pagamento"} registrado hoje${pids.length>1?` (${pids.length} parcelas)`:""}.`,{label:"Desfazer",action:"undoLastPay"});load();
+  S.ultimaBaixa={ids:pids,rec};toast(`${rec?"Recebimento":"Pagamento"} registrado hoje${pids.length>1?` (${pids.length} parcelas)`:""}.`,{label:"Desfazer",action:"undoLastPay"});await load();if(!rec)compOferecer(pids);
 }
 async function confirmarParcela(pid,rec){
   if(!pid){toast("Parcela sem identificação. Abra a apólice para marcar.");return}
   const dt=isoDay(today);const {error}=await sb.from("parcelas").update({pago:true,data_pagamento:dt,pago_por:S.me.email}).eq("id",pid);
   if(error){toast(errMsg(error));return}
-  S.ultimaBaixa={ids:[pid],rec};toast(`${rec?"Recebimento":"Pagamento"} registrado hoje.`,{label:"Desfazer",action:"undoLastPay"});load();
+  S.ultimaBaixa={ids:[pid],rec};toast(`${rec?"Recebimento":"Pagamento"} registrado hoje.`,{label:"Desfazer",action:"undoLastPay"});await load();if(!rec)compOferecer([pid]);
 }
 async function saveAvisos(){
   const A=S.av;if(!A)return;const dias=[...new Set(A.dias)].sort((a,b)=>a-b);
@@ -1169,9 +1172,11 @@ async function save(){
       else if((!reg.cnpj&&ai.cnpj)||(!reg.razao_social&&ai.razao)){const up={};if(!reg.cnpj&&ai.cnpj)up.cnpj=ai.cnpj;if(!reg.razao_social&&ai.razao)up.razao_social=String(ai.razao).toLocaleUpperCase("pt-BR");await sb.from("seguradoras").update(up).eq("id",reg.id).then(()=>{},()=>{})}}
     if(row.corretor_cnpj&&!corretoraPorCnpj(row.corretor_cnpj)){await sb.from("corretoras").insert({nome:row.corretor,cnpj:row.corretor_cnpj,susep:row.corretor_susep}).then(()=>{},()=>{})}
     else if(row.corretor_susep&&!S.corretoras.some(x=>x.susep===row.corretor_susep)){const c=corretoraPorCnpj(row.corretor_cnpj)||corretoraPorNome(row.corretor);if(c&&!c.susep)await sb.from("corretoras").update({susep:row.corretor_susep}).eq("id",c.id).then(()=>{},()=>{});else if(!c)await sb.from("corretoras").insert({nome:row.corretor,susep:row.corretor_susep}).then(()=>{},()=>{})}
+    const novasPg=row.lider==="emissora"&&!row.fluxo_direto?d.parcelas.filter(p=>p.pago&&!p.pagoOrig).map(p=>p.numero):[];
     const wasNew=!e.id;closePanel(true);
     if(wasNew&&row.competencia!==S.month)S.month=row.competencia;
     S.ultimaAp=id;toast((wasNew?"Apólice lançada.":"Alterações salvas.")+(e.segNova?" "+e.segNova:""),{label:"Baixar extrato",action:"apExtratoUlt"});await load();
+    if(novasPg.length)compOferecer(S.docs.filter(x=>x.id===id&&novasPg.includes(x.parcela_num)).map(x=>x.pid));
   }catch(err){console.error(err);e.saving=false;if(btn){btn.disabled=false;btn.textContent="Salvar"}toast(errMsg(err))}
 }
 function errMsg(err){const m=(err&&(err.message||err.error_description))||"";
@@ -1195,11 +1200,12 @@ async function payGroup(k){
   const {error}=await sb.from("parcelas").update({pago:true,data_pagamento:dt,pago_por:S.me.email}).in("id",ids);
   if(error){toast(errMsg(error));render();return}
   S.confirming=null;S.ultimaBaixa={ids,rec:k.startsWith("receber")};
-  toast(`${k.startsWith("receber")?"Recebimento":"Pagamento"} registrado em ${dateBR(dt)}.`,{label:"Desfazer",action:"undoLastPay"});load();
+  toast(`${k.startsWith("receber")?"Recebimento":"Pagamento"} registrado em ${dateBR(dt)}.`,{label:"Desfazer",action:"undoLastPay"});await load();if(!k.startsWith("receber"))compOferecer(ids);
 }
 // desfaz a baixa (volta as parcelas para "em aberto")
 async function desfazerBaixa(ids,rec){
   if(!ids||!ids.length)return;
+  if(S.dem&&S.dem.aviso){S.dem=null;S.demFila=null;$("panelRoot").innerHTML=""}
   const {error}=await sb.from("parcelas").update({pago:false,data_pagamento:null,pago_por:null}).in("id",ids);
   if(error){toast(errMsg(error));return}
   S.ultimaBaixa=null;S.editPay=null;toast(`${rec?"Recebimento":"Pagamento"} desfeito. ${ids.length>1?"As parcelas voltaram":"A parcela voltou"} para em aberto.`);load();
@@ -1257,7 +1263,7 @@ function demTotais(){const it=demSel();const total=Math.round(it.reduce((s,d)=>s
 function renderDemTot(){const T=demTotais();const el=$("demTot");if(!el)return;
   el.innerHTML=`<div><span>Total do repasse</span><b class="num">${money(T.total)}</b></div>${T.adi?`<div><span>Adiantamento</span><b class="num">− ${money(T.adi)}</b></div>`:""}<div class="saldo"><span>Saldo a repassar</span><b class="num">${money(T.saldo)}</b></div>`;
   const n=$("demN");if(n)n.textContent=`${T.it.length} de ${S.dem.itens.length} parcela${S.dem.itens.length>1?"s":""}`;
-  document.querySelectorAll("[data-action='demPdf'],[data-action='demXlsx']").forEach(b=>b.disabled=!T.it.length)}
+  document.querySelectorAll("[data-action='demPdf'],[data-action='demXlsx'],[data-action='demEnvio']").forEach(b=>b.disabled=!T.it.length)}
 // demonstrativo: "a pagar" (lista de origem) ou "pagas entre as datas" (pela data do pagamento, de qualquer apólice)
 function demPagasOk(){const D=S.dem;return D.de&&D.ate&&D.de<=D.ate}
 function demAplicarModo(){const D=S.dem;
@@ -1280,6 +1286,7 @@ function renderDem(){
   <aside class="panel dem" role="dialog" aria-modal="true" aria-labelledby="demT">
     <div class="p-head">${D.voltar?`<button class="iconbtn" data-action="demClose" aria-label="${D.voltar==="ficha"?"Voltar à corretora":"Voltar ao extrato"}">←</button>`:""}<h2 id="demT">Demonstrativo de pagamento</h2><button class="iconbtn" data-action="demFechar" aria-label="Fechar">✕</button></div>
     <div class="p-body">
+      ${D.aviso?`<div class="dem-aviso">${esc(D.aviso)}</div>`:""}
       <div class="dem-corr"><b>${esc(D.nome||"Corretora sem nome")}</b>${D.cnpj?`<span class="num">CNPJ ${esc(fmtCnpj(D.cnpj))}</span>`:`<span class="warn-txt">sem CNPJ</span>`}</div>
       <div class="cr-per" role="radiogroup" aria-label="Quais parcelas">
         <label class="cr-op${D.mo!=="pagas"?" on":""}"><input type="radio" name="demMo" value="abertas"${D.mo!=="pagas"?" checked":""}> A pagar <small>${esc(D.titulo||"parcelas desta tela")}</small></label>
@@ -1297,11 +1304,11 @@ function renderDem(){
       </fieldset>
       <p class="meta">O representante e o PIX ficam salvos no cadastro da corretora para o próximo demonstrativo.</p>
     </div>
-    <div class="p-foot"><span class="meta" id="demN"></span><span class="spacer"></span><button class="btn" data-action="demXlsx">Baixar Excel</button><button class="btn primary" data-action="demPdf">Baixar PDF</button></div>
+    <div class="p-foot"><span class="meta" id="demN"></span><span class="spacer"></span>${D.aviso?`<button class="btn ghost" data-action="demClose">Agora não</button>`:""}<button class="btn" data-action="demXlsx">Excel</button><button class="btn" data-action="demPdf">Baixar PDF</button><button class="btn primary" data-action="demEnvio">Enviar por e-mail</button></div>
   </aside>`;
   renderDemTot();
 }
-function demFechar(tudo){const D=S.dem;S.dem=null;if(D&&D.voltar==="apolice"&&!tudo){openPanel(D.apId);return}if(D&&D.voltar==="extrato"&&!tudo&&S.ext)renderExtrato();else if(S.ficha&&!tudo)renderFicha();else{if(tudo){S.ext=null;S.ficha=null}$("panelRoot").innerHTML=""}}
+function demFechar(tudo){const D=S.dem;S.dem=null;if(D&&D.aviso&&!tudo&&S.demFila&&S.demFila.length){$("panelRoot").innerHTML="";compProxFila();return}if(D&&D.voltar==="apolice"&&!tudo){openPanel(D.apId);return}if(D&&D.voltar==="extrato"&&!tudo&&S.ext)renderExtrato();else if(S.ficha&&!tudo)renderFicha();else{if(tudo){S.ext=null;S.ficha=null}$("panelRoot").innerHTML=""}}
 // dados prontos para o arquivo
 function demDados(){
   demLer();const D=S.dem;const T=demTotais();if(!T.it.length){toast("Marque pelo menos uma parcela.");return null}
@@ -1324,8 +1331,13 @@ async function demGuardar(){
 const COR={navy:[0,32,96],gold:[153,102,51],gray:[234,234,234]};
 const pctTxt=v=>(Math.round(v*10000)/100).toLocaleString("pt-BR",{maximumFractionDigits:2})+"%";
 async function demPdf(btn){
+  if(S.dem&&S.dem.envio)demEnvioLer();
   const X=demDados();if(!X)return;btn.disabled=true;
-  try{await loadPDF()}catch(_){btn.disabled=false;toast("Não foi possível carregar o gerador de PDF. Verifique a conexão.");return}
+  let doc;try{doc=await demDoc(X)}catch(_){btn.disabled=false;toast("Não foi possível carregar o gerador de PDF. Verifique a conexão.");return}
+  doc.save(X.arquivo+".pdf");btn.disabled=false;demGuardar();toast(S.dem&&S.dem.envio?"PDF baixado para conferência.":"PDF baixado. Confira e envie ao corretor.");
+}
+async function demDoc(X){
+  await loadPDF();
   let logo=null;try{logo=await logoData()}catch(_){}
   const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
   const W=297,H=210,M=12,CW=W-2*M,col2=M+CW*0.62;
@@ -1357,7 +1369,7 @@ async function demPdf(btn){
   caixa(M,y,c3-M-1.5,5.6,X.rep);caixa(c3,y,W-M-c3,5.6,X.pix);y+=6.6;
   doc.text("Local e Data",M+1,y+4.2);doc.text("Assinatura",c4+1,y+4.2);y+=5.5;
   caixa(M,y,c4-M-1.5,12,[X.local,X.dataBR].filter(Boolean).join(", "));caixa(c4,y,W-M-c4,12,"");y+=12.7;ouro(y);
-  doc.save(X.arquivo+".pdf");btn.disabled=false;demGuardar();toast("PDF baixado. Confira e envie ao corretor.");
+  return doc;
 }
 async function demXlsx(btn){
   const X=demDados();if(!X)return;btn.disabled=true;
@@ -1918,6 +1930,7 @@ function renderCorretoras(c){
       <div class="f"><label for="ceNome">Razão social</label><input id="ceNome" value="${esc(x?x.nome:"")}" placeholder="Nome da corretora"></div>
       <div class="f"><label for="ceCnpj">CNPJ</label><input id="ceCnpj" class="num" inputmode="numeric" value="${esc(x&&x.cnpj?fmtCnpj(x.cnpj):"")}" placeholder="00.000.000/0000-00"></div>
       <div class="f"><label for="ceSusep">Código SUSEP</label><input id="ceSusep" class="num" inputmode="numeric" value="${esc(x&&x.susep||"")}" placeholder="Só números"></div>
+      <div class="f"><label for="ceEmail">E-mail para repasses</label><input id="ceEmail" type="email" inputmode="email" value="${esc(x&&x.email_repasse||"")}" placeholder="Para o comprovante de pagamento"></div>
       <div class="ce-act"><button class="btn small ghost" data-action="cCancel">Cancelar</button><button class="btn small primary" data-action="cSave">Salvar</button></div></div></td></tr>`;
   c.innerHTML=`<div class="filters">
       <input id="cq" type="search" placeholder="Buscar por nome, CNPJ ou SUSEP…" value="${esc(S.cq)}" aria-label="Buscar corretora">
@@ -1944,7 +1957,9 @@ async function cSave(){
   if(dup){toast(`Este CNPJ já está na lista como "${dup.nome}".`);return}
   const dupS=su&&S.corretoras.find(x=>susepN(x.susep||"")===su&&x.id!==ed.id);
   if(dupS){toast(`Este código SUSEP já está na lista como "${dupS.nome}".`);return}
-  const row={nome,cnpj:cn||null,susep:su};
+  const em=(($("ceEmail")||{}).value||"").trim().toLowerCase();
+  if(em&&!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(em)){toast("Confira o e-mail para repasses.");return}
+  const row={nome,cnpj:cn||null,susep:su,email_repasse:em||null};
   const r=ed.id==="novo"?await sb.from("corretoras").insert(row):await sb.from("corretoras").update(row).eq("id",ed.id);
   if(r.error){toast(errMsg(r.error));return}
   S.cEdit=null;toast(ed.id==="novo"?"Corretora incluída.":"Corretora atualizada.");load();
@@ -1952,6 +1967,13 @@ async function cSave(){
 async function cDelete(id){const r=await sb.from("corretoras").delete().eq("id",id);if(r.error){toast(errMsg(r.error));return}S.cEdit=null;toast("Corretora excluída da lista.");load()}
 // ficha da corretora: dados, saldo em aberto e apólices
 function openFicha(id){S.ficha=id;renderFicha()}
+function fichaCompHTML(x,r){
+  const pend=compPendentes(r.docs);const porDia=new Map();pend.forEach(d=>{const k=String(d.data_pagamento).slice(0,10);(porDia.get(k)||porDia.set(k,[]).get(k)).push(d)});
+  const pids=new Set(r.docs.map(d=>d.pid).filter(Boolean));const env=(S.comprovantes||[]).filter(c=>(c.parcela_ids||[]).some(p=>pids.has(p))).slice(0,5);
+  if(!pend.length&&!env.length)return "";
+  return `<section class="fi-comp"><h3 class="fi-h">Demonstrativos enviados por e-mail</h3>
+    ${[...porDia].sort((a,b)=>b[0].localeCompare(a[0])).map(([dt,l])=>{const n=new Set(l.map(d=>d.id)).size;return `<div class="cp-pend"><span>Pagamento de <b>${esc(dateBR(dt))}</b> · ${l.length} parcela${l.length>1?"s":""}${n>1?` de ${n} apólices`:""} · <b class="num">${money(l.reduce((s,d)=>s+(Number(d.valor_repasse)||0),0))}</b> · ainda não enviado</span><button class="btn small primary" data-action="fichaComp" data-dt="${esc(dt)}">Enviar</button></div>`}).join("")}
+    ${env.length?`<ul class="cp-hist">${env.map(c=>`<li><span>Pagamento de ${esc(c.data_pagamento?dateBR(c.data_pagamento):"—")} · ${(c.parcela_ids||[]).length} parcela${(c.parcela_ids||[]).length>1?"s":""} · ${money(c.valor)}</span><small>enviado em ${esc(dateBR(String(c.enviado_em).slice(0,10)))} para ${esc(c.para)}</small></li>`).join("")}</ul>`:""}</section>`}
 function renderFicha(){
   const x=S.corretoras.find(c=>c.id===S.ficha);if(!x){S.ficha=null;$("panelRoot").innerHTML="";return}
   const r=resumoCorretora(x);const pag=r.docs.filter(d=>dirDe(d)==="pagar");
@@ -1965,11 +1987,94 @@ function renderFicha(){
   <aside class="panel ficha" role="dialog" aria-modal="true" aria-labelledby="fiT">
     <div class="p-head"><h2 id="fiT">${esc(MAI(x.nome))}</h2><button class="iconbtn" data-action="fichaFechar" aria-label="Fechar">✕</button></div>
     <div class="p-body">
-      <dl class="fi-dados"><div><dt>CNPJ</dt><dd class="num">${x.cnpj?esc(fmtCnpj(x.cnpj)):'<span class="warn-txt">não informado</span>'}</dd></div><div><dt>Código SUSEP</dt><dd class="num">${esc(x.susep||"—")}</dd></div><div><dt>Apólices</dt><dd class="num">${r.apolices}</dd></div></dl>
+      <dl class="fi-dados"><div><dt>CNPJ</dt><dd class="num">${x.cnpj?esc(fmtCnpj(x.cnpj)):'<span class="warn-txt">não informado</span>'}</dd></div><div><dt>Código SUSEP</dt><dd class="num">${esc(x.susep||"—")}</dd></div><div><dt>Apólices</dt><dd class="num">${r.apolices}</dd></div><div class="fi-mail"><dt>E-mail para repasses</dt><dd>${x.email_repasse?esc(x.email_repasse):'<span class="meta">não informado · use Editar dados</span>'}</dd></div></dl>
       <div class="cd-tot"><div class="out"><span>A pagar em aberto</span><b class="num">${money(r.pagar)}</b></div><div class="in"><span>A receber em aberto</span><b class="num">${money(r.receber)}</b></div></div>
       <div class="fi-acts"><button class="btn small" data-action="cEditFicha" data-id="${esc(x.id)}">Editar dados</button>${pag.length?`<button class="btn small" data-action="fichaDem">Demonstrativo</button>`:""}${r.docs.length?`<button class="btn small" data-action="fichaExtrato">Extrato</button>`:""}</div>
+      ${fichaCompHTML(x,r)}
       <section><h3 class="fi-h">Apólices</h3>${aps.length?`<ul class="fi-list">${aps.map(linhaAp).join("")}</ul>`:'<p class="meta">Nenhuma apólice lançada com esta corretora.</p>'}</section>
     </div></aside>`;
+}
+// ----- envio do demonstrativo ao corretor (pagamentos do mesmo corretor no mesmo dia, num e-mail só) -----
+const COMP_INICIO="2026-12-01"; // parcelas pagas a partir desta data entram como "demonstrativo não enviado"
+const COMP_CC="marcelo.queiroz@clubedosegurogarantia.com.br";      // vem em cópia em todo envio (dá para tirar)
+const COMP_RESPOSTA="marcelo.queiroz@clubedosegurogarantia.com.br"; // para onde vão as respostas do corretor
+const EMAIL_OK=e=>/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(e);
+function compEnviado(pid){return S.compPids&&S.compPids.get(pid)}
+function compElegivel(d){return d&&dirDe(d)==="pagar"&&!d.fluxo_direto&&d.pago&&d.pago_por!==DIRETO&&d.pid}
+function compPendentes(docs){return (docs||S.docs).filter(d=>compElegivel(d)&&!compEnviado(d.pid)&&String(d.data_pagamento||"")>=COMP_INICIO)}
+// abre o demonstrativo das parcelas pagas a um corretor numa data (todas as apólices daquele dia)
+function openDemPago(d0,data,opts){
+  const docs=S.docs.filter(d=>corrKey(d)===corrKey(d0)&&dirDe(d)==="pagar");if(!docs.length)return;
+  const ab=docs.filter(d=>!d.pago);openDem(ab.length?ab:docs,{...opts,titulo:"Parcelas em aberto"});const D=S.dem;if(!D)return;
+  D.mo="pagas";D.de=D.ate=data;D.data=data;D.aviso=opts&&opts.aviso||"";demAplicarModo();renderDem()}
+// depois de uma baixa no app: oferece o envio, um corretor por vez
+function compOferecer(pids){
+  const l=S.docs.filter(d=>(pids||[]).includes(d.pid)&&compElegivel(d));if(!l.length||S.editing||S.dem)return;
+  const m=new Map();l.forEach(d=>{const k=corrKey(d)+"|"+String(d.data_pagamento).slice(0,10);if(!m.has(k))m.set(k,d)});
+  S.demFila=[...m.values()].map(d=>({d0:d,data:String(d.data_pagamento).slice(0,10)}));compProxFila()}
+function compProxFila(){const f=S.demFila&&S.demFila.shift();if(!f)return false;
+  openDemPago(f.d0,f.data,{aviso:`Pagamento registrado. Envie o demonstrativo do dia ao corretor.${S.demFila.length?` Depois, mais ${S.demFila.length} corretor${S.demFila.length>1?"es":""}.`:""}`});return true}
+function demEnvioPadrao(X){
+  const D=S.dem;const curto=nomeCurtoDem(D.nome);const aps=[...new Set(X.it.map(d=>d.apolice).filter(Boolean))];
+  const quando=D.mo==="pagas"?(D.de===D.ate?`pagas em ${dateBR(D.de)}`:`pagas de ${dateBR(D.de)} a ${dateBR(D.ate)}`):`com data de ${X.dataBR}`;
+  const eu=(S.me&&S.me.nome)||"";
+  return {assunto:`Demonstrativo de pagamento de comissão · ${curto} · ${D.mo==="pagas"&&D.de!==D.ate?`${dateBR(D.de)} a ${dateBR(D.ate)}`:(D.mo==="pagas"?dateBR(D.de):X.dataBR)}`,
+    msg:[`Olá, ${curto}!`,"",
+      `Segue em anexo o demonstrativo de pagamento das comissões de cocorretagem ${quando}, no valor de ${money(X.saldo)}${X.adi?` (já descontado o adiantamento de ${money(X.adi)})`:""}.`,
+      "",`${aps.length>1?"Apólices":"Apólice"} (${X.it.length} parcela${X.it.length>1?"s":""}):`,
+      ...[...new Map(X.it.map(d=>[d.id,d])).values()].map(d=>`• Apólice ${d.apolice||"s/ nº"} · ${d.seguradora||"seguradora não informada"} · Tomador: ${d.tomador||"—"}`),"",
+      "Qualquer dúvida, é só responder este e-mail.","","Atenciosamente,",...(eu?[eu]:[]),"Clube do Seguro Garantia"].join("\n")}}
+function demEnvioAbrir(){
+  demLer();const X=demDados();if(!X)return;const D=S.dem;const reg=corrReg(D.nome,D.cnpj);
+  const P=demEnvioPadrao(X);const E=D.envio||{};
+  D.envio={para:E.para!=null?E.para:((reg&&reg.email_repasse)||""),cc:E.cc!=null?E.cc:(String(S.me&&S.me.email||"").toLowerCase()===COMP_CC?"":COMP_CC),copia:E.copia!=null?E.copia:lsGet("compCopia")!=="0",
+    assunto:E.editado?E.assunto:P.assunto,msg:E.editado?E.msg:P.msg,editado:!!E.editado,arquivo:X.arquivo+".pdf",enviando:false};
+  renderDemEnvio()}
+function demEnvioLer(){const E=S.dem&&S.dem.envio;if(!E)return;const g=id=>{const x=$(id);return x?x.value:null};
+  const pa=g("dvPara"),cc=g("dvCc"),as=g("dvAssunto"),ms=g("dvMsg"),cp=$("dvCopia");
+  if(pa!=null)E.para=pa.trim();if(cc!=null)E.cc=cc;if(as!=null&&as!==E.assunto){E.assunto=as;E.editado=true}if(ms!=null&&ms!==E.msg){E.msg=ms;E.editado=true}
+  if(cp){E.copia=cp.checked;lsSet("compCopia",cp.checked?"1":"0")}}
+function renderDemEnvio(){
+  const D=S.dem,E=D&&D.envio;if(!E)return;const eu=String(S.me&&S.me.email||"");const T=demTotais();
+  $("panelRoot").innerHTML=`<div class="scrim" data-action="demClose"></div>
+  <aside class="panel dem envio" role="dialog" aria-modal="true" aria-labelledby="dvT">
+    <div class="p-head"><button class="iconbtn" data-action="demEnvioVoltar" aria-label="Voltar ao demonstrativo">←</button><h2 id="dvT">Enviar demonstrativo por e-mail</h2><button class="iconbtn" data-action="demClose" aria-label="Fechar">✕</button></div>
+    <div class="p-body">
+      <div class="dv-de"><span>De</span><b>comissao@clubedosegurogarantia.com.br</b></div>
+      <p class="meta" style="margin:-8px 0 0">As respostas do corretor chegam para ${esc(COMP_RESPOSTA)}.</p>
+      <div class="f"><label for="dvPara">Para</label><input id="dvPara" type="email" inputmode="email" autocomplete="off" value="${esc(E.para)}" placeholder="financeiro@corretora.com.br"><span class="hint">Fica salvo no cadastro da corretora para os próximos envios.</span></div>
+      <div class="f"><label for="dvCc">Cópia (Cc)</label><input id="dvCc" autocomplete="off" value="${esc(E.cc)}" placeholder="Separe vários e-mails com vírgula"></div>
+      ${eu?`<label class="chk"><input type="checkbox" id="dvCopia"${E.copia?" checked":""}> Enviar cópia para mim (${esc(eu)})</label>`:""}
+      <div class="f"><label for="dvAssunto">Assunto</label><input id="dvAssunto" value="${esc(E.assunto)}"></div>
+      <div class="f"><label for="dvMsg">Mensagem</label><textarea id="dvMsg" rows="11">${esc(E.msg)}</textarea>${E.editado?`<button type="button" class="linkbtn" data-action="demEnvioPadrao">Voltar ao texto pronto</button>`:""}</div>
+      <div class="dv-anexo"><span class="dv-clip" aria-hidden="true">📎</span><div><b>${esc(E.arquivo)}</b><small>Demonstrativo de pagamento em PDF · ${T.it.length} parcela${T.it.length>1?"s":""} · ${money(T.saldo)}</small></div><button type="button" class="btn small" data-action="demPdf">Ver PDF</button></div>
+    </div>
+    <div class="p-foot"><button class="btn ghost" data-action="demEnvioVoltar">Voltar</button><span class="spacer"></span><button class="btn primary" data-action="demEnviar" id="dvBtn"${E.enviando?" disabled":""}>${E.enviando?"Enviando…":"Enviar e-mail"}</button></div>
+  </aside>`}
+async function demEnviar(){
+  demEnvioLer();const D=S.dem,E=D&&D.envio;if(!E)return;const X=demDados();if(!X)return;
+  const para=E.para.toLowerCase();if(!EMAIL_OK(para)){toast("Informe um e-mail válido do corretor.");const i=$("dvPara");if(i)i.focus();return}
+  const ccs=String(E.cc||"").split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);const ruim=ccs.find(x=>!EMAIL_OK(x));if(ruim){toast(`Confira o e-mail em cópia: ${ruim}`);return}
+  const eu=String(S.me&&S.me.email||"").toLowerCase();const copia=[...new Set([...ccs,...(E.copia&&eu?[eu]:[])])].filter(x=>x!==para);
+  if(!String(E.assunto).trim()||!String(E.msg).trim()){toast("Preencha o assunto e a mensagem.");return}
+  const pids=X.it.map(d=>d.pid).filter(Boolean);if(!pids.length){toast("Parcelas sem identificação.");return}
+  const ja=pids.filter(compEnviado);if(ja.length&&E.dup!==pids.join()){E.dup=pids.join();toast(`${ja.length>1?"Algumas parcelas já foram enviadas":"Uma parcela já foi enviada"} em outro demonstrativo. Clique em Enviar de novo para reenviar.`);return}
+  E.enviando=true;renderDemEnvio();
+  try{
+    const doc=await demDoc(X);const b64=doc.output("datauristring").split(",")[1];
+    const {data,error}=await sb.functions.invoke("comprovante",{body:{parcela_ids:pids,para,copia,assunto:E.assunto.trim(),mensagem:E.msg,pdf_base64:b64,arquivo:X.arquivo}});
+    let msg=data&&data.erro;if(error&&!msg){try{const j=await error.context.json();msg=j&&j.erro}catch(_){}}
+    if(error||!data||!data.ok)throw new Error(msg||"Não foi possível enviar agora. Se a função ainda não foi publicada, rode a publicação no GitHub.");
+    const reg=corrReg(D.nome,D.cnpj);
+    if(reg&&(reg.email_repasse||"")!==para)await sb.from("corretoras").update({email_repasse:para}).eq("id",reg.id).then(()=>{reg.email_repasse=para},()=>{});
+    else if(!reg&&D.nome)await sb.from("corretoras").insert({nome:D.nome,cnpj:normCnpj(D.cnpj)||null,email_repasse:para}).then(()=>{},()=>{});
+    demGuardar();await loadComprovantes();toast(`Demonstrativo enviado para ${para}${copia.length?` (cópia para ${copia.length})`:""}.`);
+    demFechar(false);
+  }catch(e){console.error(e);if(S.dem&&S.dem.envio){S.dem.envio.enviando=false;renderDemEnvio()}toast(e.message||"Não foi possível enviar agora.")}
+}
+async function loadComprovantes(){
+  try{const {data,error}=await sb.from("comprovantes").select("id,parcela_ids,valor,para,copia,enviado_por,enviado_em,data_pagamento,corretor").order("enviado_em",{ascending:false}).limit(2000);
+    if(error)return;S.comprovantes=data||[];const m=new Map();[...S.comprovantes].reverse().forEach(c=>(c.parcela_ids||[]).forEach(p=>m.set(p,c)));S.compPids=m}catch(_){}
 }
 // ----- seguradoras -----
 function renderSeguradoras(c){
@@ -2461,6 +2566,11 @@ document.addEventListener("click",ev=>{
     case "demClose":demFechar(false);break;
     case "demFechar":demFechar(true);break;
     case "demPdf":demPdf(t);break;
+    case "demEnvio":demEnvioAbrir();break;
+    case "demEnvioVoltar":demEnvioLer();S.dem.envio.enviando=false;renderDem();break;
+    case "demEnvioPadrao":{demEnvioLer();const E=S.dem.envio;E.editado=false;const P=demEnvioPadrao(demDados());E.assunto=P.assunto;E.msg=P.msg;renderDemEnvio();break}
+    case "demEnviar":demEnviar();break;
+    case "fichaComp":{const x=S.corretoras.find(c=>c.id===S.ficha);const dt=t.dataset.dt;if(x&&dt){const d0=resumoCorretora(x).docs.find(d=>compElegivel(d)&&String(d.data_pagamento).slice(0,10)===dt);if(d0)openDemPago(d0,dt,{voltar:"ficha"})}break}
     case "apExtrato":if(S.editing&&S.editing.id){const id=S.editing.id;closePanel(false,true);openExtratoAp(id,{voltar:"apolice"})}break;
     case "apExtratoUlt":$("toastRoot").innerHTML="";if(S.ultimaAp)openExtratoAp(S.ultimaAp);break;
     case "apPdf":apPdf(t);break;
@@ -2499,7 +2609,7 @@ document.addEventListener("click",ev=>{
 });
 document.addEventListener("keydown",ev=>{
   if(ev.key==="Escape"){if(S.menuOpen){S.menuOpen=false;renderMenu()}else if(S.sideOpen){S.sideOpen=false;render()}else if(S.imp){S.imp=null;$("panelRoot").innerHTML=""}else if(S.dem)demFechar(false);else if(S.editing)closePanel(false);else if(S.ext){S.ext=null;$("panelRoot").innerHTML=""}else if(S.ficha){S.ficha=null;$("panelRoot").innerHTML=""}else if($("panelRoot").innerHTML)closePanel(false)}
-  if(ev.key==="Enter"&&["ceNome","ceCnpj","ceSusep"].includes(ev.target.id)){ev.preventDefault();cSave();return}
+  if(ev.key==="Enter"&&["ceNome","ceCnpj","ceSusep","ceEmail"].includes(ev.target.id)){ev.preventDefault();cSave();return}
   if(ev.key==="Enter"&&["seNome","seRazao","seCnpj","seCom"].includes(ev.target.id)){ev.preventDefault();sSave();return}
   if(ev.key==="Enter"&&(["peNome","peCnpj","peSusep"].includes(ev.target.id)||ev.target.dataset.gi!=null)){ev.preventDefault();pSave();return}
   if((ev.key==="Enter"||ev.key===" ")&&ev.target.matches("[data-action='edit']")){ev.preventDefault();openPanel(ev.target.dataset.id)}
@@ -2557,6 +2667,7 @@ document.addEventListener("change",ev=>{
   if(ev.target.name==="uModo"&&S.cfgU&&S.cfgU.form){readUForm();renderConfig($("page"));return}
   if(S.dem&&!S.dem.modo&&ev.target.name==="demMo"){demLer();S.dem.mo=ev.target.value;demAplicarModo();renderDem();return}
   if(S.dem&&!S.dem.modo&&(id==="demDe"||id==="demAte")){S.dem[id==="demDe"?"de":"ate"]=ev.target.value;demAtualizar();return}
+  if(id==="dvCopia"&&S.dem&&S.dem.envio){demEnvioLer();return}
   if(ev.target.dataset&&ev.target.dataset.dsel!=null&&S.dem){const k=ev.target.dataset.dsel;if(ev.target.checked)S.dem.sel.add(k);else S.dem.sel.delete(k);renderDemTot();return}
   if(id==="extFile"){const f=ev.target.files&&ev.target.files[0];ev.target.value="";if(f)lerExtrato(f);return}
   if(S.dem&&S.dem.modo==="corretor"&&(id==="crDe"||id==="crAte")){S.dem[id==="crDe"?"de":"ate"]=ev.target.value;crAtualizar();return}

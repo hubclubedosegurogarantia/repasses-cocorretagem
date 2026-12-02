@@ -23,7 +23,7 @@ sw.js  manifest.webmanifest  icons → notificações e instalação no celular
 supabase/01_schema.sql             → banco, regras de acesso e pasta de documentos
 supabase/02_notificacoes.sql       → agendamento dos lembretes
 supabase/functions/lembretes       → função que envia e-mail e push
-supabase/functions/baixa · usuarios · ler-documento → baixa pelo aviso, equipe, leitura por IA
+supabase/functions/baixa · usuarios · ler-documento · comprovante → baixa pelo aviso, equipe, leitura por IA, comprovante ao corretor
 .github/workflows/publicar.yml     → publicação automática (GitHub Actions)
 scripts/publicar.py                → o que a publicação automática executa
 ```
@@ -97,7 +97,7 @@ Dá para pôr tudo no ar e testar sozinho antes de chamar a equipe:
 **O que a publicação faz sozinha:**
 - cria e atualiza o banco (pode rodar quantas vezes quiser; a equipe da variável só entra na primeira vez, depois a lista é mantida pelo app);
 - gera as chaves do push e a senha do agendamento uma vez e guarda no próprio banco;
-- grava os secrets das funções e publica `lembretes`, `baixa`, `usuarios` e `ler-documento`;
+- grava os secrets das funções e publica `lembretes`, `baixa`, `usuarios`, `ler-documento` e `comprovante`;
 - liga o agendamento de hora em hora;
 - fecha o cadastro aberto, aponta o login para o endereço do site e faz os e-mails de senha saírem pelo Resend, em português;
 - cria o login de cada pessoa da `EQUIPE` e manda por e-mail o link para ela **definir a própria senha**;
@@ -340,6 +340,22 @@ O menu lateral tem as páginas abaixo. No celular, ele abre pelo botão ☰.
   - No lançamento, digite o nome ou o CNPJ e o outro campo se preenche.
   - Uma corretora com CNPJ que ainda não está na lista entra sozinha ao salvar a apólice.
   - O fechamento agrupa pelo CNPJ. Por isso, duas grafias do mesmo nome não viram dois corretores.
+
+## Demonstrativo por e-mail ao corretor
+
+Quando o Clube paga um corretor e a baixa é registrada no Hub (Já paguei, Registrar pagamento ou na apólice),
+o Hub abre o **Demonstrativo de Pagamento** daquele corretor com **todas as parcelas pagas a ele no mesmo dia**,
+de qualquer apólice. Em **Enviar por e-mail** a pessoa confere o destinatário, coloca cópias, ajusta o assunto
+e a mensagem (já vêm prontos) e envia com o PDF do demonstrativo anexado.
+
+- Remetente: `comissao@clubedosegurogarantia.com.br` (troque com o secret `EMAIL_COMISSAO`, se quiser).
+  As respostas do corretor vão para `marcelo.queiroz@clubedosegurogarantia.com.br` (secret `EMAIL_COMISSAO_RESPOSTA`),
+  e o Marcelo já vem em cópia em todo envio (`COMP_CC` no `app.js`; dá para tirar na hora de enviar).
+- O e-mail do corretor fica no cadastro da corretora (**E-mail para repasses**), só no banco.
+- Cada envio fica na tabela `comprovantes` e aparece na ficha da corretora.
+- Baixa feita pelo botão do aviso (e-mail ou celular) não envia nada: o pagamento aparece na ficha como
+  "ainda não enviado" e o envio é feito por lá.
+- Só vale para o que o Clube paga. Recebimentos e fluxo direto ficam de fora.
 
 ## Configurações (usuários e acessos)
 

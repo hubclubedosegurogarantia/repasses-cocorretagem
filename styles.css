@@ -1248,3 +1248,24 @@ h2 .tag-grupo{font-size:12px;vertical-align:3px}
 .cr-ap:first-child{border-top:0}
 .cr-ap small{font-size:12px;color:var(--muted)}
 .di-v.in{color:var(--in-ink)}
+
+/* ----- demonstrativo enviado por e-mail ao corretor ----- */
+.dem-aviso{background:var(--ok-bg,#DDEFEA);color:var(--ok,#086256);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600}
+.envio .p-body{gap:14px}
+.envio textarea{min-height:220px;line-height:1.5}
+.dv-de{display:flex;gap:10px;align-items:baseline;font-size:13px;padding:2px 0}
+.dv-de span{font-size:12px;font-weight:600;color:var(--muted);min-width:34px}
+.envio .chk{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-top:-4px}
+.envio .chk input{width:17px;height:17px;accent-color:var(--accent);margin:0}
+.dv-anexo{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.dv-anexo>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dv-anexo b{font-size:13px;overflow-wrap:anywhere}
+.dv-anexo small{font-size:12px;color:var(--muted)}
+.dv-clip{font-size:18px}
+.fi-dados .fi-mail{grid-column:1/-1}
+.fi-dados .fi-mail dd{font-weight:500;word-break:break-all}
+.fi-comp{margin-top:4px;display:flex;flex-direction:column;gap:8px}
+.cp-pend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--warn-bg,#FBEFD8);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--ink)}
+.cp-hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--line)}
+.cp-hist li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--surface);padding:8px 12px;font-size:13px}
+.cp-hist small{color:var(--muted)}

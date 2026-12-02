@@ -557,6 +557,33 @@ create policy "autorizados apagam documentos" on storage.objects
   for delete to authenticated using (bucket_id = 'documentos' and public.is_autorizado());
 
 -- ---------------------------------------------------------------------
+-- 6b. Demonstrativo enviado por e-mail ao corretor
+-- E-mail da corretora para onde vai o demonstrativo (fica só aqui, no banco protegido).
+-- Cada envio fica registrado: quando, para quem, quem enviou, o assunto e quais parcelas
+-- (pode juntar várias apólices do mesmo corretor pagas no mesmo dia).
+-- ---------------------------------------------------------------------
+alter table public.corretoras add column if not exists email_repasse text;
+create table if not exists public.comprovantes (
+  id              uuid primary key default gen_random_uuid(),
+  parcela_ids     uuid[] not null,
+  valor           numeric(14,2) not null default 0,
+  para            text not null,
+  copia           text[],
+  enviado_por     text not null,
+  enviado_em      timestamptz not null default now(),
+  resend_id       text
+);
+alter table public.comprovantes add column if not exists corretor       text;
+alter table public.comprovantes add column if not exists data_pagamento date;
+alter table public.comprovantes add column if not exists assunto        text;
+alter table public.comprovantes drop column if exists cocorretagem_id;
+create index if not exists comprovantes_corretor_idx on public.comprovantes (lower(corretor));
+alter table public.comprovantes enable row level security;   -- só a função "comprovante" grava
+drop policy if exists "autorizados leem comprovantes" on public.comprovantes;
+create policy "autorizados leem comprovantes" on public.comprovantes
+  for select to authenticated using (public.is_autorizado());
+
+-- ---------------------------------------------------------------------
 -- 7. Atualização ao vivo (quem está com o app aberto vê as mudanças)
 -- ---------------------------------------------------------------------
 do $$
@@ -567,6 +594,7 @@ begin
   begin alter publication supabase_realtime add table public.corretoras;    exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.seguradoras;   exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.emissoras;     exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.comprovantes;  exception when duplicate_object then null; end;
 end $$;
 
 -- ---------------------------------------------------------------------

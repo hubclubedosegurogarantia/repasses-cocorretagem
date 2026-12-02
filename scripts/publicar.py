@@ -138,9 +138,9 @@ on conflict (id) do update set vapid_publica = excluded.vapid_publica, vapid_pri
     if not LOCAL: http("POST", api + "/secrets", [{"name": k, "value": v} for k, v in seg.items()], token)
 
     # 4) funções
-    info("4/7 · Funções (lembretes, baixa, usuarios, ler-documento)")
+    info("4/7 · Funções (lembretes, baixa, usuarios, ler-documento, comprovante)")
     if not LOCAL:
-        for fn, publica in (("lembretes", True), ("baixa", True), ("usuarios", False), ("ler-documento", False)):
+        for fn, publica in (("lembretes", True), ("baixa", True), ("usuarios", False), ("ler-documento", False), ("comprovante", False)):
             cmd = ["supabase", "functions", "deploy", fn, "--project-ref", ref] + (["--no-verify-jwt"] if publica else [])
             r = subprocess.run(cmd, cwd=R)
             if r.returncode: falha(f"Não foi possível publicar a função {fn}.")
