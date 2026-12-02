@@ -2733,6 +2733,8 @@ document.addEventListener("input",ev=>{
     else if(!S.q.trim()&&S.tab==="apolices"&&S.tabAntes){S.tab=S.tabAntes;S.tabAntes=null;renderRepTabs()}
     const lb=$("listaBtn");if(lb)lb.textContent=S.tab==="apolices"?"":"Ver lista completa";renderContent();return}
   if(id==="dem_adiant"&&S.dem){S.dem.adiant=ev.target.value;renderDemTot();return}
+  if(id==="sq"){S.sq=ev.target.value;renderSeguradoras($("content"));return}
+  if(id==="cq"){S.cq=ev.target.value;renderCorretoras($("content"));return}
   if(!S.editing)return;const d=S.editing.data;
   if(ev.target.classList&&ev.target.classList.contains("ai-filled")){ev.target.classList.remove("ai-filled");if(S.editing.aiFilled)S.editing.aiFilled.delete(id)}
   if(id==="comissao_pct"&&S.editing.comAuto){S.editing.comAuto=false;comHint()}
@@ -2753,8 +2755,6 @@ document.addEventListener("input",ev=>{
   if(id==="seguradora"){segHint();if(S.editing.comAuto)aplicarComissaoPadrao(true)}
   if(id==="tomador"){const prev=S.docs.find(x=>key(x.tomador)===key(ev.target.value)&&x.tomador_cnpj);const ti=$("tomador_cnpj");if(prev&&!ti.value)ti.value=fmtCnpj(prev.tomador_cnpj);tomHint()}
   if(id==="tomador_cnpj"){const cn=normCnpj(ev.target.value);if(cn.length===14){ev.target.value=fmtCnpj(cn);const prev=S.docs.find(x=>x.tomador_cnpj===cn&&x.tomador);const ni=$("tomador");if(prev&&!ni.value)ni.value=prev.tomador}tomHint()}
-  if(id==="sq"){S.sq=ev.target.value;renderSeguradoras($("content"));return}
-  if(id==="cq"){S.cq=ev.target.value;renderCorretoras($("content"));return}
 });
 document.addEventListener("change",ev=>{
   const id=ev.target.id;
