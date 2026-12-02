@@ -284,7 +284,6 @@ const ICON={
   corretoras:'<path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-5h6v5M8 10h.01M12 10h.01M16 10h.01"/>',
   relatorios:'<path d="M4 20V4M4 20h16"/><path d="M8 16v-5M12 16V8M16 16v-3M20 16V6"/>',
   seguradoras:'<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
-  documentos:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
   calendario:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   notificacoes:'<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   configuracoes:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
@@ -294,7 +293,6 @@ const ico=(k,cls="ico")=>`<svg class="${cls}" viewBox="0 0 24 24" fill="none" st
 const PAGES=[
   {id:"dashboard",label:"Dashboard",title:"Visão geral",eyebrow:"Dashboard"},
   {id:"repasses",label:"Repasses",title:"Repasses de cocorretagem",eyebrow:""},
-  {id:"documentos",label:"Documentos",title:"Documentos",eyebrow:"Demonstrativos, extratos e relatórios"},
   {id:"calendario",label:"Calendário",title:"Calendário",eyebrow:"Vencimento das parcelas"},
   {id:"corretoras",label:"Corretoras",title:"Corretoras parceiras",eyebrow:"Nome e CNPJ"},
   {id:"seguradoras",label:"Seguradoras",title:"Seguradoras",eyebrow:"Nome, razão social e CNPJ"},
@@ -355,7 +353,6 @@ function render(){
       <main id="content"></main>`;renderAlert();renderRepTabs();renderContent()}
   else if(S.page==="corretoras"){P.innerHTML=`<main id="content" class="nomargin"></main>`;renderCorretoras($("content"))}
   else if(S.page==="seguradoras"){P.innerHTML=`<main id="content" class="nomargin"></main>`;renderSeguradoras($("content"))}
-  else if(S.page==="documentos")renderDocumentos(P);
   else if(S.page==="calendario")renderCalendario(P);
   else if(S.page==="relatorios")renderRelatorios(P);
   else if(S.page==="notificacoes")renderNotificacoes(P);
@@ -1247,8 +1244,7 @@ const num2=n=>(Number(n)||0).toLocaleString("pt-BR",{minimumFractionDigits:2,max
 function dKey(d){return d.pid||(d.id+":"+d.parcela_num)}
 function corrReg(nome,cnpj){return (cnpj&&S.corretoras.find(x=>x.cnpj===cnpj))||S.corretoras.find(x=>key(x.nome)===key(nome))||null}
 // "VALIANZA CONSULTORIA E CORRETORA…" → "Valianza"
-function nomeCurtoDem(n){const w=String(n||"").trim().split(/\s+/);const gen=/^(seguros?|corretora|corretagem|corretores|consultoria|grupo|agencia|agência)$/i;
-  return tituloCaso(w[0]&&(w[0].length<=3||gen.test(w[0]))&&w[1]?w[0]+" "+w[1]:(w[0]||"Corretora"))}
+function nomeCurtoDem(n){const w=String(n||"").trim().split(/\s+/);return tituloCaso(w[0]&&w[0].length<=3&&w[1]?w[0]+" "+w[1]:(w[0]||"Corretora"))}
 
 function openDem(itens,opts){
   opts=opts||{};itens=(itens||[]).filter(d=>dirDe(d)==="pagar");if(!itens.length){toast("Não há nada a pagar a esta corretora.");return}
@@ -1263,9 +1259,9 @@ function openDem(itens,opts){
 function demSel(){const D=S.dem;return D?D.itens.filter(d=>D.sel.has(dKey(d))):[]}
 function demLer(){const D=S.dem;if(!D)return;const g=id=>{const x=$(id);return x?x.value:null};
   ["rep","pix","local","data"].forEach(f=>{const v=g("dem_"+f);if(v!=null)D[f]=v});const a=g("dem_adiant");if(a!=null)D.adiant=a}
-function demTotais(){const it=demSel();const total=Math.round(it.reduce((s,d)=>s+(Number(d.valor_repasse)||0),0)*100)/100;const adi=0;return {it,total,adi,saldo:total}}
+function demTotais(){const it=demSel();const total=Math.round(it.reduce((s,d)=>s+(Number(d.valor_repasse)||0),0)*100)/100;const adi=Math.abs(parseBR(S.dem.adiant)||0);return {it,total,adi,saldo:Math.round((total-adi)*100)/100}}
 function renderDemTot(){const T=demTotais();const el=$("demTot");if(!el)return;
-  el.innerHTML=`<div class="saldo"><span>${S.dem.mo==="pagas"?"Total pago ao corretor":"Total a repassar"}</span><b class="num">${money(T.total)}</b></div>`;
+  el.innerHTML=`<div><span>Total do repasse</span><b class="num">${money(T.total)}</b></div>${T.adi?`<div><span>Adiantamento</span><b class="num">− ${money(T.adi)}</b></div>`:""}<div class="saldo"><span>Saldo a repassar</span><b class="num">${money(T.saldo)}</b></div>`;
   const n=$("demN");if(n)n.textContent=`${T.it.length} de ${S.dem.itens.length} parcela${S.dem.itens.length>1?"s":""}`;
   document.querySelectorAll("[data-action='demPdf'],[data-action='demXlsx'],[data-action='demEnvio']").forEach(b=>b.disabled=!T.it.length)}
 // demonstrativo: "a pagar" (lista de origem) ou "pagas entre as datas" (pela data do pagamento, de qualquer apólice)
@@ -1302,6 +1298,7 @@ function renderDem(){
       <fieldset class="dem-f"><legend>Dados do destinatário do crédito</legend>
         <div class="f"><label for="dem_rep">Representante legal</label><input id="dem_rep" value="${esc(D.rep)}" placeholder="Nome do representante"></div>
         <div class="f"><label for="dem_pix">PIX</label><input id="dem_pix" value="${esc(D.pix)}" placeholder="Chave PIX (pode ficar em branco)"></div>
+        <div class="f"><label for="dem_adiant">Adiantamento (R$)</label><input id="dem_adiant" inputmode="decimal" value="${esc(D.adiant)}" placeholder="0,00"><span class="hint">Valor já adiantado; é descontado do saldo.</span></div>
         <div class="f"><label for="dem_local">Local</label><input id="dem_local" value="${esc(D.local)}"></div>
         <div class="f"><label for="dem_data">Data</label><input id="dem_data" type="date" value="${esc(D.data)}"></div>
       </fieldset>
@@ -1311,21 +1308,18 @@ function renderDem(){
   </aside>`;
   renderDemTot();
 }
-function demFechar(tudo){const D=S.dem;S.dem=null;if(S.page==="documentos")setTimeout(()=>{if(!S.dem&&S.page==="documentos")render()},0);if(D&&D.aviso&&!tudo&&S.demFila&&S.demFila.length){$("panelRoot").innerHTML="";compProxFila();return}if(D&&D.voltar==="apolice"&&!tudo){openPanel(D.apId);return}if(D&&D.voltar==="extrato"&&!tudo&&S.ext)renderExtrato();else if(S.ficha&&!tudo)renderFicha();else{if(tudo){S.ext=null;S.ficha=null}$("panelRoot").innerHTML=""}}
+function demFechar(tudo){const D=S.dem;S.dem=null;if(D&&D.aviso&&!tudo&&S.demFila&&S.demFila.length){$("panelRoot").innerHTML="";compProxFila();return}if(D&&D.voltar==="apolice"&&!tudo){openPanel(D.apId);return}if(D&&D.voltar==="extrato"&&!tudo&&S.ext)renderExtrato();else if(S.ficha&&!tudo)renderFicha();else{if(tudo){S.ext=null;S.ficha=null}$("panelRoot").innerHTML=""}}
 // dados prontos para o arquivo
 function demDados(){
   demLer();const D=S.dem;const T=demTotais();if(!T.it.length){toast("Marque pelo menos uma parcela.");return null}
   if(!D.data){toast("Informe a data.");return null}
   const [a,m,d]=D.data.split("-");const curto=nomeCurtoDem(D.nome);
-  const pago=D.mo==="pagas"&&T.it.every(x=>x.pago);
-  const dts=[...new Set(T.it.map(x=>String(x.data_pagamento||"").slice(0,10)).filter(Boolean))].sort();
-  const quandoPg=!dts.length?"":dts.length===1?dateBR(dts[0]):`${dateBR(dts[0])} a ${dateBR(dts[dts.length-1])}`;
-  const perPg=pago&&quandoPg?(dts.length===1?`Pagamento realizado em ${quandoPg}`:`Pagamentos realizados de ${quandoPg}`):"";
+  const perPg=D.mo==="pagas"?(D.de===D.ate?`Pagamento de ${dateBR(D.de)}`:`Pagamentos de ${dateBR(D.de)} a ${dateBR(D.ate)}`):"";
   lsSet("demLocal",D.local||"");
-  return {...T,perPg,pago,quandoPg,nome:D.nome,cnpj:D.cnpj?fmtCnpj(D.cnpj):"",rep:D.rep.trim(),pix:D.pix.trim(),local:(D.local||"").trim(),dataBR:`${d}/${m}/${a}`,
+  return {...T,perPg,nome:D.nome,cnpj:D.cnpj?fmtCnpj(D.cnpj):"",rep:D.rep.trim(),pix:D.pix.trim(),local:(D.local||"").trim(),dataBR:`${d}/${m}/${a}`,
     titulo:`Demonstrativo de Pagamento ${curto} ${d}${m}${a}`,arquivo:`Demonstrativo_de_Pagamento_${curto.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9-]+/g,"_")}_${d}${m}${a}`,
     linhas:T.it.map(x=>({apolice:x.apolice||"",parcela:x.parcelas_total>1?`${x.parcela_num}/${x.parcelas_total}`:String(x.parcela_num||1),cliente:x.tomador||"",
-      premio:Number(x.premio)||0,com:(Number(x.comissao_pct)||0)/100,vcom:comissaoDe(x),rep:(Number(x.repasse_pct)||0)/100,vrep:Number(x.valor_repasse)||0,pg:x.data_pagamento?dateBR(x.data_pagamento):""}))};
+      premio:Number(x.premio)||0,com:(Number(x.comissao_pct)||0)/100,vcom:comissaoDe(x),rep:(Number(x.repasse_pct)||0)/100,vrep:Number(x.valor_repasse)||0}))};
 }
 // guarda representante e PIX na corretora (sem travar o download)
 async function demGuardar(){
@@ -1352,27 +1346,23 @@ async function demDoc(X){
   const ouro=y=>{doc.setDrawColor(...COR.gold);doc.setLineWidth(0.6);doc.line(M,y,W-M,y)};
   if(logo)doc.addImage(logo,"PNG",M,8,76,21.3);
   doc.setFont("helvetica","bold");doc.setFontSize(14);doc.text(X.titulo,(M+80+W-M)/2,X.perPg?18:21,{align:"center",maxWidth:W-M-(M+84)});
-  if(X.perPg){doc.setFont("helvetica","bold");doc.setFontSize(10.5);doc.setTextColor(8,98,86);doc.text(X.perPg,(M+80+W-M)/2,25.5,{align:"center"});doc.setTextColor(0);doc.setFont("helvetica","normal")}
-  if(X.pago){doc.setDrawColor(8,98,86);doc.setLineWidth(0.7);doc.roundedRect(W-M-24,10,24,9,1.5,1.5,"S");doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(8,98,86);doc.text("PAGO",W-M-12,16.3,{align:"center"});doc.setTextColor(0);doc.setFont("helvetica","normal")}
+  if(X.perPg){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text(X.perPg,(M+80+W-M)/2,25,{align:"center"})}
   let y=34;barra(y,"Dados do Corretor");y+=6;
   doc.setFontSize(9);doc.text("Nome | Razão Social",M+1,y+4.2);doc.text("CNPJ | CPF",col2+1,y+4.2);y+=5.5;
   caixa(M,y,col2-M-1.5,5.6,X.nome);caixa(col2,y,W-M-col2,5.6,X.cnpj,"right");y+=6.3;ouro(y);y+=0.8;
   doc.autoTable({startY:y,margin:{left:M,right:M},theme:"plain",
-    head:[["Apólice","Parcela","Cliente","Prêmio","Comissão","Valor da Comissão","Repasse",X.pago?"Valor Pago":"Valor do Repasse",...(X.pago?["Pago em"]:[])]],
-    body:X.linhas.map(l=>[l.apolice,l.parcela,l.cliente,num2(l.premio),pctTxt(l.com),num2(l.vcom),pctTxt(l.rep),num2(l.vrep),...(X.pago?[l.pg]:[])]),
+    head:[["Apólice","Parcela","Cliente","Prêmio","Comissão","Valor da Comissão","Repasse","Valor do Repasse"]],
+    body:X.linhas.map(l=>[l.apolice,l.parcela,l.cliente,num2(l.premio),pctTxt(l.com),num2(l.vcom),pctTxt(l.rep),num2(l.vrep)]),
     styles:{font:"helvetica",fontSize:9,cellPadding:{top:1.3,bottom:1.3,left:1.6,right:1.6},textColor:0,overflow:"ellipsize"},
     headStyles:{fontStyle:"normal",halign:"center",fillColor:false},
     bodyStyles:{fillColor:COR.gray,lineColor:[255,255,255],lineWidth:0.7},
-    columnStyles:X.pago?{0:{halign:"center",cellWidth:28},1:{halign:"center",cellWidth:16},2:{cellWidth:"auto"},3:{halign:"right",cellWidth:24},4:{halign:"center",cellWidth:19},5:{halign:"right",cellWidth:30},6:{halign:"center",cellWidth:18},7:{halign:"right",cellWidth:28,fontStyle:"bold"},8:{halign:"center",cellWidth:24,textColor:[8,98,86]}}
-      :{0:{halign:"center",cellWidth:30},1:{halign:"center",cellWidth:18},2:{cellWidth:"auto"},3:{halign:"right",cellWidth:26},4:{halign:"center",cellWidth:20},5:{halign:"right",cellWidth:32},6:{halign:"center",cellWidth:20},7:{halign:"right",cellWidth:34}},
+    columnStyles:{0:{halign:"center",cellWidth:30},1:{halign:"center",cellWidth:18},2:{cellWidth:"auto"},3:{halign:"right",cellWidth:26},4:{halign:"center",cellWidth:20},5:{halign:"right",cellWidth:32},6:{halign:"center",cellWidth:20},7:{halign:"right",cellWidth:34}},
     didDrawPage:()=>{}});
   y=doc.lastAutoTable.finalY+0.6;ouro(y);
   if(y+62>H-M){doc.addPage();y=M}
   const xl=W-M-34-4,xv=W-M-2;y+=5;
   const tot=(t,v,b)=>{doc.setFont("helvetica",b?"bold":"normal");doc.text(t,xl,y,{align:"right"});if(v!=null)doc.text(v,xv,y,{align:"right"});y+=5.5};
-  const yT=y;tot(X.pago?"Total pago ao corretor":"Total a repassar",num2(X.total),true);doc.setFont("helvetica","normal");
-  if(X.pago){const txt=doc.splitTextToSize(`Declaramos que o valor de R$ ${num2(X.total)} foi pago ao corretor acima${X.quandoPg?` em ${X.quandoPg}`:""}, referente às comissões de cocorretagem das apólices e parcelas listadas neste demonstrativo.`,CW-80);
-    doc.setFontSize(9);doc.text(txt,M,yT);y=Math.max(y,yT+txt.length*4+1.5)}
+  tot("Total",num2(X.total));tot("Adiantamento",X.adi?"-"+num2(X.adi):"");tot("Saldo a repassar",num2(X.saldo),true);doc.setFont("helvetica","normal");
   y+=0.5;barra(y,"Dados do destinatário do crédito");y+=6;
   const c3=M+CW*0.55,c4=M+CW*0.45;
   doc.setFontSize(9);doc.text("Representante Legal",M+1,y+4.2);doc.text("PIX",c3+1,y+4.2);y+=5.5;
@@ -1387,36 +1377,35 @@ async function demXlsx(btn){
   let logo=null;try{logo=await logoData()}catch(_){}
   const wb=new ExcelJS.Workbook();wb.creator="Clube do Seguro Garantia";
   const ws=wb.addWorksheet("Demonstrativo",{views:[{showGridLines:false}],pageSetup:{paperSize:9,orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.4,right:.4,top:.5,bottom:.5,header:.2,footer:.2}}});
-  const NC=X.pago?9:8,L=X.pago?"I":"H";
-  ws.columns=[16,9,40,13,11,19,10,19,...(X.pago?[13]:[])].map(width=>({width}));
+  ws.columns=[16,9,40,13,11,19,10,19].map(width=>({width}));
   const hex=c=>"FF"+c.map(v=>v.toString(16).padStart(2,"0")).join("").toUpperCase();
   const fill=c=>({type:"pattern",pattern:"solid",fgColor:{argb:hex(c)}});
   const branco={style:"thin",color:{argb:"FFFFFFFF"}};const ouroB={style:"medium",color:{argb:hex(COR.gold)}};
   const fnt={name:"Calibri",size:11};
   if(logo){const id=wb.addImage({base64:logo,extension:"png"});ws.addImage(id,{tl:{col:0,row:0},ext:{width:300,height:84},editAs:"oneCell"})}
   for(let r=1;r<=5;r++)ws.getRow(r).height=17;
-  ws.mergeCells("D2:H4");const t=ws.getCell("D2");if(X.pago){ws.mergeCells("I2:I3");const st=ws.getCell("I2");const gb={style:"medium",color:{argb:"FF086256"}};st.value="PAGO";st.font={name:"Arial",size:13,bold:true,color:{argb:"FF086256"}};st.alignment={horizontal:"center",vertical:"middle"};st.border={top:gb,left:gb,bottom:gb,right:gb}}t.value=X.perPg?{richText:[{text:X.titulo+"\n",font:{name:"Arial",size:14,bold:true}},{text:X.perPg,font:{name:"Calibri",size:11}}]}:X.titulo;t.font={name:"Arial",size:14,bold:true};t.alignment={horizontal:"center",vertical:"middle",wrapText:true};
-  const barra=(r,txt)=>{ws.mergeCells(`A${r}:${L}${r}`);const c=ws.getCell(`A${r}`);c.value=txt;c.fill=fill(COR.navy);c.font={...fnt,bold:true,color:{argb:"FFFFFFFF"}};c.alignment={horizontal:"center"}};
+  ws.mergeCells("D2:H4");const t=ws.getCell("D2");t.value=X.perPg?{richText:[{text:X.titulo+"\n",font:{name:"Arial",size:14,bold:true}},{text:X.perPg,font:{name:"Calibri",size:11}}]}:X.titulo;t.font={name:"Arial",size:14,bold:true};t.alignment={horizontal:"center",vertical:"middle",wrapText:true};
+  const barra=(r,txt)=>{ws.mergeCells(`A${r}:H${r}`);const c=ws.getCell(`A${r}`);c.value=txt;c.fill=fill(COR.navy);c.font={...fnt,bold:true,color:{argb:"FFFFFFFF"}};c.alignment={horizontal:"center"}};
   const cel=(ref,v,o)=>{const c=ws.getCell(ref);c.value=v;c.font=fnt;Object.assign(c,o||{});return c};
-  const linhaOuro=r=>{for(let c=1;c<=NC;c++){const x=ws.getRow(r).getCell(c);x.border={...(x.border||{}),bottom:ouroB}}};
+  const linhaOuro=r=>{for(let c=1;c<=8;c++){const x=ws.getRow(r).getCell(c);x.border={...(x.border||{}),bottom:ouroB}}};
   let r=6;barra(r,"Dados do Corretor");r++;
-  ws.mergeCells(`A${r}:E${r}`);cel(`A${r}`,"Nome | Razão Social");ws.mergeCells(`F${r}:${L}${r}`);cel(`F${r}`,"CNPJ | CPF");r++;
-  ws.mergeCells(`A${r}:E${r}`);cel(`A${r}`,X.nome,{fill:fill(COR.gray)});ws.mergeCells(`F${r}:${L}${r}`);cel(`F${r}`,X.cnpj,{fill:fill(COR.gray),alignment:{horizontal:"right"}});linhaOuro(r);r++;
-  ["Apólice","Parcela","Cliente","Prêmio","Comissão","Valor da Comissão","Repasse",X.pago?"Valor Pago":"Valor do Repasse",...(X.pago?["Pago em"]:[])].forEach((h,i)=>{const c=ws.getRow(r).getCell(i+1);c.value=h;c.font=fnt;c.alignment={horizontal:"center"}});r++;
+  ws.mergeCells(`A${r}:E${r}`);cel(`A${r}`,"Nome | Razão Social");ws.mergeCells(`F${r}:H${r}`);cel(`F${r}`,"CNPJ | CPF");r++;
+  ws.mergeCells(`A${r}:E${r}`);cel(`A${r}`,X.nome,{fill:fill(COR.gray)});ws.mergeCells(`F${r}:H${r}`);cel(`F${r}`,X.cnpj,{fill:fill(COR.gray),alignment:{horizontal:"right"}});linhaOuro(r);r++;
+  ["Apólice","Parcela","Cliente","Prêmio","Comissão","Valor da Comissão","Repasse","Valor do Repasse"].forEach((h,i)=>{const c=ws.getRow(r).getCell(i+1);c.value=h;c.font=fnt;c.alignment={horizontal:"center"}});r++;
   const r0=r;
-  X.linhas.forEach(l=>{const row=ws.getRow(r);[l.apolice,l.parcela,l.cliente,l.premio,l.com,l.vcom,l.rep,l.vrep,...(X.pago?[l.pg]:[])].forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;c.font=fnt;c.fill=fill(COR.gray);c.border={top:branco,left:branco,bottom:branco,right:branco};
-      if(i===8)c.font={...fnt,color:{argb:"FF086256"}};
-      c.alignment={horizontal:[0,1,4,6,8].includes(i)?"center":[3,5,7].includes(i)?"right":"left"};
+  X.linhas.forEach(l=>{const row=ws.getRow(r);[l.apolice,l.parcela,l.cliente,l.premio,l.com,l.vcom,l.rep,l.vrep].forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;c.font=fnt;c.fill=fill(COR.gray);c.border={top:branco,left:branco,bottom:branco,right:branco};
+      c.alignment={horizontal:[0,1,4,6].includes(i)?"center":[3,5,7].includes(i)?"right":"left"};
       if([3,5,7].includes(i))c.numFmt="#,##0.00";if(i===4||i===6)c.numFmt=Number.isInteger(Math.round(v*10000)/100)?"0%":"0.00%"});r++});
   linhaOuro(r-1);
-  ws.mergeCells(`E${r}:G${r}`);cel(`E${r}`,X.pago?"Total pago ao corretor":"Total a repassar",{alignment:{horizontal:"right"},font:{...fnt,bold:true}});cel(`H${r}`,{formula:`SUM(H${r0}:H${r-1})`,result:X.total},{numFmt:"#,##0.00",font:{...fnt,bold:true}});r++;
-  if(X.pago){ws.mergeCells(`A${r}:${L}${r}`);ws.getRow(r).height=32;cel(`A${r}`,`Declaramos que o valor de R$ ${num2(X.total)} foi pago ao corretor acima${X.quandoPg?` em ${X.quandoPg}`:""}, referente às comissões de cocorretagem das apólices e parcelas listadas neste demonstrativo.`,{alignment:{wrapText:true,vertical:"middle"}});r++}
+  const rt=r;cel(`G${r}`,"Total",{alignment:{horizontal:"right"}});cel(`H${r}`,{formula:`SUM(H${r0}:H${r-1})`,result:X.total},{numFmt:"#,##0.00"});r++;
+  cel(`G${r}`,"Adiantamento",{alignment:{horizontal:"right"}});cel(`H${r}`,X.adi?-X.adi:null,{numFmt:"#,##0.00"});r++;
+  cel(`G${r}`,"Saldo a repassar",{alignment:{horizontal:"right"},font:{...fnt,bold:true}});cel(`H${r}`,{formula:`H${rt}+N(H${rt+1})`,result:X.saldo},{numFmt:"#,##0.00",font:{...fnt,bold:true}});r++;
   barra(r,"Dados do destinatário do crédito");r++;
-  ws.mergeCells(`A${r}:D${r}`);cel(`A${r}`,"Representante Legal");ws.mergeCells(`E${r}:${L}${r}`);cel(`E${r}`,"PIX");r++;
-  ws.mergeCells(`A${r}:D${r}`);cel(`A${r}`,X.rep,{fill:fill(COR.gray)});ws.mergeCells(`E${r}:${L}${r}`);cel(`E${r}`,X.pix,{fill:fill(COR.gray)});r++;
-  ws.mergeCells(`A${r}:C${r}`);cel(`A${r}`,"Local e Data");ws.mergeCells(`D${r}:${L}${r}`);cel(`D${r}`,"Assinatura");r++;
-  ws.getRow(r).height=32;ws.mergeCells(`A${r}:C${r}`);cel(`A${r}`,[X.local,X.dataBR].filter(Boolean).join(", "),{fill:fill(COR.gray),alignment:{vertical:"bottom"}});ws.mergeCells(`D${r}:${L}${r}`);cel(`D${r}`,"",{fill:fill(COR.gray)});linhaOuro(r);
-  ws.pageSetup.printArea=`A1:${L}${r}`;
+  ws.mergeCells(`A${r}:D${r}`);cel(`A${r}`,"Representante Legal");ws.mergeCells(`E${r}:H${r}`);cel(`E${r}`,"PIX");r++;
+  ws.mergeCells(`A${r}:D${r}`);cel(`A${r}`,X.rep,{fill:fill(COR.gray)});ws.mergeCells(`E${r}:H${r}`);cel(`E${r}`,X.pix,{fill:fill(COR.gray)});r++;
+  ws.mergeCells(`A${r}:C${r}`);cel(`A${r}`,"Local e Data");ws.mergeCells(`D${r}:H${r}`);cel(`D${r}`,"Assinatura");r++;
+  ws.getRow(r).height=32;ws.mergeCells(`A${r}:C${r}`);cel(`A${r}`,[X.local,X.dataBR].filter(Boolean).join(", "),{fill:fill(COR.gray),alignment:{vertical:"bottom"}});ws.mergeCells(`D${r}:H${r}`);cel(`D${r}`,"",{fill:fill(COR.gray)});linhaOuro(r);
+  ws.pageSetup.printArea=`A1:H${r}`;
   const buf=await wb.xlsx.writeBuffer();baixarBlob(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),X.arquivo+".xlsx");
   btn.disabled=false;demGuardar();toast("Excel baixado.");
 }
@@ -2026,28 +2015,15 @@ function compOferecer(pids){
 function compProxFila(){const f=S.demFila&&S.demFila.shift();if(!f)return false;
   openDemPago(f.d0,f.data,{aviso:`Pagamento registrado. Envie o demonstrativo do dia ao corretor.${S.demFila.length?` Depois, mais ${S.demFila.length} corretor${S.demFila.length>1?"es":""}.`:""}`});return true}
 function demEnvioPadrao(X){
-  const D=S.dem;const curto=nomeCurtoDem(D.nome);
-  // uma linha por apólice, com as parcelas quando a apólice é parcelada e, se os pagamentos foram em dias diferentes, a data de cada um
-  const porAp=new Map();X.it.forEach(d=>{(porAp.get(d.id)||porAp.set(d.id,[]).get(d.id)).push(d)});
-  const varios=X.pago&&new Set(X.it.map(d=>String(d.data_pagamento||"").slice(0,10))).size>1;
-  const linhas=[...porAp.values()].map(l=>{const d=l[0];l.sort((a,b)=>a.parcela_num-b.parcela_num);
-    const pc=d.parcelas_total>1?` · parcela${l.length>1?"s":""} ${l.map(x=>`${x.parcela_num}/${x.parcelas_total}`).join(", ").replace(/, ([^,]*)$/," e $1")}`:"";
-    const dt=varios?` · paga${l.length>1?"s":""} em ${[...new Set(l.map(x=>dateBR(x.data_pagamento)))].join(", ").replace(/, ([^,]*)$/," e $1")}`:"";
-    return `• Apólice ${d.apolice||"s/ nº"}${pc} · ${d.seguradora||"seguradora não informada"} · Tomador: ${d.tomador||"—"}${dt}`});
-  const nAp=porAp.size,nP=X.it.length;const ref=X.pago?(nAp>1?"das apólices abaixo":"da apólice abaixo"):(nAp>1?"às apólices abaixo":"à apólice abaixo");
-  const tit=`${nAp>1?"Apólices":"Apólice"}${X.pago?` paga${nAp>1?"s":""}`:""} (${nP} parcela${nP>1?"s":""}):`;
-  let assunto,abre;
-  if(X.pago){
-    const quando=X.quandoPg;
-    assunto=`DEMONSTRATIVO DE PAGAMENTO DE COMISSÃO | ${MAI(D.nome)} | ${quando.replace(" a "," A ")} | CLUBE DO SEGURO GARANTIA`;
-    abre=varios?`Informamos que realizamos, entre ${quando.replace(" a "," e ")}, o pagamento de ${money(X.total)} referente às comissões de cocorretagem ${ref}.`
-      :`Informamos que realizamos, em ${quando}, o pagamento de ${money(X.total)} referente às comissões de cocorretagem ${ref}.`;
-  }else{
-    assunto=`DEMONSTRATIVO DE COMISSÃO A PAGAR | ${MAI(D.nome)} | ${X.dataBR} | CLUBE DO SEGURO GARANTIA`;
-    abre=`Segue o demonstrativo das comissões de cocorretagem a pagar, no valor de ${money(X.total)}, referente ${ref}. Assim que o pagamento for realizado, enviaremos a confirmação.`;
-  }
-  return {assunto,msg:[`Olá, ${curto}!`,"",abre,"",tit,...linhas,"",
-    `O demonstrativo ${X.pago?"de pagamento ":""}segue em anexo, em PDF.`,"","Qualquer dúvida, é só responder este e-mail.","","Atenciosamente,","Clube do Seguro Garantia"].join("\n")}}
+  const D=S.dem;const curto=nomeCurtoDem(D.nome);const aps=[...new Set(X.it.map(d=>d.apolice).filter(Boolean))];
+  const quando=D.mo==="pagas"?(D.de===D.ate?`pagas em ${dateBR(D.de)}`:`pagas de ${dateBR(D.de)} a ${dateBR(D.ate)}`):`com data de ${X.dataBR}`;
+  const eu=(S.me&&S.me.nome)||"";
+  return {assunto:`Demonstrativo de pagamento de comissão · ${curto} · ${D.mo==="pagas"&&D.de!==D.ate?`${dateBR(D.de)} a ${dateBR(D.ate)}`:(D.mo==="pagas"?dateBR(D.de):X.dataBR)}`,
+    msg:[`Olá, ${curto}!`,"",
+      `Segue em anexo o demonstrativo de pagamento das comissões de cocorretagem ${quando}, no valor de ${money(X.saldo)}${X.adi?` (já descontado o adiantamento de ${money(X.adi)})`:""}.`,
+      "",`${aps.length>1?"Apólices":"Apólice"} (${X.it.length} parcela${X.it.length>1?"s":""}):`,
+      ...[...new Map(X.it.map(d=>[d.id,d])).values()].map(d=>`• Apólice ${d.apolice||"s/ nº"} · ${d.seguradora||"seguradora não informada"} · Tomador: ${d.tomador||"—"}`),"",
+      "Qualquer dúvida, é só responder este e-mail.","","Atenciosamente,",...(eu?[eu]:[]),"Clube do Seguro Garantia"].join("\n")}}
 function demEnvioAbrir(){
   demLer();const X=demDados();if(!X)return;const D=S.dem;const reg=corrReg(D.nome,D.cnpj);
   const P=demEnvioPadrao(X);const E=D.envio||{};
@@ -2098,75 +2074,7 @@ async function demEnviar(){
 }
 async function loadComprovantes(){
   try{const {data,error}=await sb.from("comprovantes").select("id,parcela_ids,valor,para,copia,enviado_por,enviado_em,data_pagamento,corretor").order("enviado_em",{ascending:false}).limit(2000);
-    if(error)return;S.comprovantes=data||[];const m=new Map();[...S.comprovantes].reverse().forEach(c=>{if(c.data_pagamento)(c.parcela_ids||[]).forEach(p=>m.set(p,c))});S.compPids=m}catch(_){}
-}
-// ----- aba Documentos: gerar demonstrativo, extratos e relatório num lugar só -----
-const DOC_TIPOS=[["dem","Demonstrativo de pagamento","O que o Clube pagou ou vai pagar a um corretor"],["excorr","Extrato do corretor","Posição do corretor: pagas, a vencer e em atraso"],["exap","Extrato da apólice","Todas as parcelas de uma apólice"],["rel","Relatório mensal","Comissões do mês por corretora"]];
-function docEstado(){if(!S.doc){const fim=isoDay(today);S.doc={tipo:"dem",q:"",sel:null,dmo:"pagas",dde:fim,date:fim,per:"mes",mes:S.month,de:S.month+"-01",ate:fim,rmes:S.month}}return S.doc}
-// corretoras com apólices (pelo mesmo critério das fichas) e apólices, para a busca
-function docCorretoras(soPagar){const m=new Map();S.docs.forEach(d=>{if(soPagar&&dirDe(d)!=="pagar")return;const k=corrKey(d);if(!m.has(k))m.set(k,{k,nome:d.corretor||"",cnpj:d.corretor_cnpj||"",d0:d})});return [...m.values()].sort((a,b)=>a.nome.localeCompare(b.nome))}
-function docSugestoes(){const G=docEstado();const q=key(G.q||""),qd=soDigitos(G.q||"");if(!q&&!qd)return [];
-  if(G.tipo==="exap")return S.apolices.filter(a=>key(a.apolice||"").includes(q)||(qd.length>=4&&(soDigitos(a.apolice).includes(qd)||soDigitos(a.numero_susep).includes(qd)))||key(a.tomador||"").includes(q)||key(a.corretor||"").includes(q))
-    .slice(0,8).map(a=>({id:a.id,t:a.apolice||"s/ nº",s:`${a.tomador||"—"} · ${a.corretor||""}`}));
-  return docCorretoras(G.tipo==="dem").filter(c=>key(c.nome).includes(q)||(qd.length>=3&&soDigitos(c.cnpj).includes(qd))).slice(0,8).map(c=>({id:c.k,t:MAI(c.nome),s:c.cnpj?"CNPJ "+fmtCnpj(c.cnpj):""}))}
-function docSelNome(){const G=S.doc;if(!G.sel)return null;
-  if(G.tipo==="exap"){const a=S.apolices.find(x=>x.id===G.sel);return a?{t:`Apólice ${a.apolice||"s/ nº"}`,s:`${a.tomador||"—"} · ${a.corretor||""}`}:null}
-  const c=docCorretoras(false).find(x=>x.k===G.sel);return c?{t:MAI(c.nome),s:c.cnpj?"CNPJ "+fmtCnpj(c.cnpj):""}:null}
-function docSugHTML(){const l=docSugestoes();const G=S.doc;
-  if(!String(G.q||"").trim())return "";
-  if(!l.length)return `<p class="meta doc-vazio">Nada encontrado para “${esc(G.q)}”.</p>`;
-  return `<ul class="doc-sug" role="listbox">${l.map(x=>`<li><button type="button" data-action="docPick" data-id="${esc(x.id)}"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></button></li>`).join("")}</ul>`}
-function mesesDisp(){const s=new Set(S.docs.map(d=>d.competencia).filter(Boolean));s.add(S.month);return [...s].sort().reverse()}
-function renderDocumentos(P){
-  const G=docEstado();const sel=docSelNome();const busca=G.tipo!=="rel";
-  const opMes=v=>mesesDisp().map(m=>`<option value="${m}"${m===v?" selected":""}>${esc(monthName(m))}</option>`).join("");
-  let per="";
-  if(G.tipo==="dem")per=`<div class="cr-per" role="radiogroup" aria-label="Quais parcelas">
-      <label class="cr-op${G.dmo==="pagas"?" on":""}"><input type="radio" name="docDmo" value="pagas"${G.dmo==="pagas"?" checked":""}> Já pagas <small>pela data do pagamento, de qualquer apólice</small></label>
-      <label class="cr-op${G.dmo!=="pagas"?" on":""}"><input type="radio" name="docDmo" value="abertas"${G.dmo!=="pagas"?" checked":""}> A pagar <small>parcelas ainda em aberto</small></label>
-      ${G.dmo==="pagas"?`<div class="cr-op cr-pd on"><span class="cr-datas">Pagas de <input type="date" id="docDde" value="${esc(G.dde)}"> até <input type="date" id="docDate" value="${esc(G.date)}"></span><small>para um dia só, use a mesma data nos dois campos</small></div>`:""}</div>`;
-  else if(G.tipo==="excorr")per=`<div class="cr-per" role="radiogroup" aria-label="Período">
-      <label class="cr-op${G.per==="mes"?" on":""}"><input type="radio" name="docPer" value="mes"${G.per==="mes"?" checked":""}> Do mês <select id="docMes" aria-label="Mês">${opMes(G.mes)}</select></label>
-      <label class="cr-op${G.per==="total"?" on":""}"><input type="radio" name="docPer" value="total"${G.per==="total"?" checked":""}> Total <small>todas as apólices e parcelas</small></label>
-      <label class="cr-op cr-pd${G.per==="periodo"?" on":""}"><input type="radio" name="docPer" value="periodo"${G.per==="periodo"?" checked":""}> Período <span class="cr-datas">de <input type="date" id="docDe" value="${esc(G.de)}"${G.per!=="periodo"?" disabled":""}> até <input type="date" id="docAte" value="${esc(G.ate)}"${G.per!=="periodo"?" disabled":""}></span></label></div>`;
-  else if(G.tipo==="rel")per=`<div class="f doc-rmes"><label for="docRmes">Mês do relatório</label><select id="docRmes">${opMes(G.rmes)}</select></div>`;
-  // pagamentos sem demonstrativo enviado (todas as corretoras), por corretor e dia
-  const pend=compPendentes(S.docs);const g=new Map();pend.forEach(d=>{const k=corrKey(d)+"|"+String(d.data_pagamento).slice(0,10);(g.get(k)||g.set(k,[]).get(k)).push(d)});
-  const grupos=[...g.values()].sort((a,b)=>String(b[0].data_pagamento).localeCompare(String(a[0].data_pagamento))||a[0].corretor.localeCompare(b[0].corretor));
-  const env=(S.comprovantes||[]).slice(0,15);
-  P.innerHTML=`<div class="docs-grid">
-    <section class="cardbox doc-gerar"><div class="cb-head"><h3>Gerar documento</h3><span class="meta">Escolha o documento, de quem e o período</span></div>
-      <div class="doc-tipos" role="radiogroup" aria-label="Documento">${DOC_TIPOS.map(([k,t,d])=>`<label class="doc-tipo${G.tipo===k?" on":""}"><input type="radio" name="docTipo" value="${k}"${G.tipo===k?" checked":""}><b>${t}</b><small>${d}</small></label>`).join("")}</div>
-      ${busca?`<div class="doc-busca"><label class="doc-lb" for="docQ">${G.tipo==="exap"?"Apólice":"Corretora"}</label>
-        ${sel?`<div class="doc-chip"><div><b>${esc(sel.t)}</b><small>${esc(sel.s)}</small></div><button type="button" class="iconbtn" data-action="docLimpar" aria-label="Trocar">✕</button></div>`
-          :`<input id="docQ" type="search" autocomplete="off" value="${esc(G.q)}" placeholder="${G.tipo==="exap"?"Nº da apólice, tomador ou corretora…":"Nome da corretora ou CNPJ…"}"><div id="docSug">${docSugHTML()}</div>`}</div>`:""}
-      ${per}
-      <div class="doc-acao"><button class="btn primary" data-action="docAbrir"${busca&&!sel?" disabled":""}>${G.tipo==="rel"?"Abrir relatório":"Abrir documento"}</button><span class="meta">${G.tipo==="dem"?"No documento: Baixar PDF, Excel ou Enviar por e-mail.":G.tipo==="rel"?"Abre a página de Relatórios no mês escolhido.":"No documento: Baixar PDF ou Excel."}</span></div>
-    </section>
-    <div class="docs-side"><section class="cardbox"><div class="cb-head"><h3>Pagamentos sem demonstrativo enviado</h3><span class="meta">${grupos.length?`${grupos.length} pendente${grupos.length>1?"s":""}`:""}</span></div>
-      ${grupos.length?`<ul class="doc-lista">${grupos.map(l=>{const d0=l[0];const dt=String(d0.data_pagamento).slice(0,10);const n=new Set(l.map(x=>x.id)).size;
-        return `<li><div><b>${esc(MAI(d0.corretor))}</b><small>Pagamento de ${esc(dateBR(dt))} · ${l.length} parcela${l.length>1?"s":""}${n>1?` de ${n} apólices`:""}</small></div><b class="num">${money(l.reduce((s,x)=>s+(Number(x.valor_repasse)||0),0))}</b><button class="btn small primary" data-action="docPend" data-pid="${esc(d0.pid)}" data-dt="${esc(dt)}">Enviar</button></li>`}).join("")}</ul>`
-        :`<p class="meta">Tudo em dia: todo pagamento registrado desde ${esc(dateBR(COMP_INICIO))} já teve o demonstrativo enviado.</p>`}
-    </section>
-    <section class="cardbox"><div class="cb-head"><h3>Últimos envios por e-mail</h3></div>
-      ${env.length?`<ul class="doc-lista hist">${env.map(c=>`<li><div><b>${esc(MAI(c.corretor||"—"))}</b><small>${c.data_pagamento?`Pagamento de ${esc(dateBR(c.data_pagamento))} · `:""}para ${esc(c.para)}${(c.copia||[]).length?` + ${(c.copia||[]).length} em cópia`:""}</small></div><b class="num">${money(c.valor)}</b><small class="doc-quem">${esc(dateBR(String(c.enviado_em).slice(0,10)))}<br>${esc((nomeDe(c.enviado_por)||"").split(" ")[0])}</small></li>`).join("")}</ul>`
-        :`<p class="meta">Nenhum demonstrativo enviado por e-mail ainda.</p>`}
-    </section></div></div>`;
-  const q=$("docQ");if(q&&S.docFoco){q.focus();q.setSelectionRange(q.value.length,q.value.length);S.docFoco=false}
-}
-function docAbrir(){
-  const G=S.doc;if(!G)return;
-  if(G.tipo==="rel"){S.month=G.rmes;go("relatorios");return}
-  if(!G.sel){toast("Escolha primeiro de quem é o documento.");return}
-  if(G.tipo==="exap"){openExtratoAp(G.sel,{});return}
-  const docs=S.docs.filter(d=>corrKey(d)===G.sel);const d0=docs[0];if(!d0){toast("Nenhuma apólice com esta corretora.");return}
-  if(G.tipo==="excorr"){openExtratoCorr(docs,{nome:d0.corretor,cnpj:d0.corretor_cnpj,per:G.per==="periodo"?"periodo":G.per,mes:G.mes});const D=S.dem;
-    if(D&&G.per==="periodo"){if(!(G.de&&G.ate&&G.de<=G.ate)){toast("Confira as datas do período.");}D.de=G.de;D.ate=G.ate;renderDem()}return}
-  // demonstrativo
-  const pag=docs.filter(d=>dirDe(d)==="pagar");if(!pag.length){toast("O Clube não tem pagamentos a esta corretora.");return}
-  if(G.dmo==="pagas"){if(!(G.dde&&G.date&&G.dde<=G.date)){toast("Confira as datas do pagamento.");return}
-    openDemPago(pag[0],G.date,{});const D=S.dem;if(D){D.de=G.dde;D.ate=G.date;demAplicarModo();renderDem()}return}
-  const ab=pag.filter(d=>!d.pago);openDem(ab.length?ab:pag,{titulo:"Parcelas em aberto"});
+    if(error)return;S.comprovantes=data||[];const m=new Map();[...S.comprovantes].reverse().forEach(c=>(c.parcela_ids||[]).forEach(p=>m.set(p,c)));S.compPids=m}catch(_){}
 }
 // ----- seguradoras -----
 function renderSeguradoras(c){
@@ -2659,10 +2567,6 @@ document.addEventListener("click",ev=>{
     case "demFechar":demFechar(true);break;
     case "demPdf":demPdf(t);break;
     case "demEnvio":demEnvioAbrir();break;
-    case "docPick":S.doc.sel=t.dataset.id;S.doc.q="";render();break;
-    case "docLimpar":S.doc.sel=null;S.doc.q="";S.docFoco=true;render();break;
-    case "docAbrir":docAbrir();break;
-    case "docPend":{const d0=S.docs.find(d=>d.pid===t.dataset.pid);if(d0)openDemPago(d0,t.dataset.dt,{});break}
     case "demEnvioVoltar":demEnvioLer();S.dem.envio.enviando=false;renderDem();break;
     case "demEnvioPadrao":{demEnvioLer();const E=S.dem.envio;E.editado=false;const P=demEnvioPadrao(demDados());E.assunto=P.assunto;E.msg=P.msg;renderDemEnvio();break}
     case "demEnviar":demEnviar();break;
@@ -2727,14 +2631,11 @@ function cnpjHint(){const h=$("cnpjHint");if(!h)return;const v=$("corretor_cnpj"
 document.addEventListener("input",ev=>{
   if(ev.target.id==="uNome"&&$("uUserPrev")){$("uUserPrev").textContent=usuarioDe(ev.target.value)||"—"}
   const id=ev.target.id;
-  if(id==="docQ"&&S.doc){S.doc.q=ev.target.value;const b=$("docSug");if(b)b.innerHTML=docSugHTML();return}
   if(id==="fq"){S.q=ev.target.value;
     if(S.q.trim()&&S.tab!=="apolices"){S.tabAntes=S.tab;S.tab="apolices";S.fScope="todas";renderRepTabs()}
     else if(!S.q.trim()&&S.tab==="apolices"&&S.tabAntes){S.tab=S.tabAntes;S.tabAntes=null;renderRepTabs()}
     const lb=$("listaBtn");if(lb)lb.textContent=S.tab==="apolices"?"":"Ver lista completa";renderContent();return}
   if(id==="dem_adiant"&&S.dem){S.dem.adiant=ev.target.value;renderDemTot();return}
-  if(id==="sq"){S.sq=ev.target.value;renderSeguradoras($("content"));return}
-  if(id==="cq"){S.cq=ev.target.value;renderCorretoras($("content"));return}
   if(!S.editing)return;const d=S.editing.data;
   if(ev.target.classList&&ev.target.classList.contains("ai-filled")){ev.target.classList.remove("ai-filled");if(S.editing.aiFilled)S.editing.aiFilled.delete(id)}
   if(id==="comissao_pct"&&S.editing.comAuto){S.editing.comAuto=false;comHint()}
@@ -2755,6 +2656,8 @@ document.addEventListener("input",ev=>{
   if(id==="seguradora"){segHint();if(S.editing.comAuto)aplicarComissaoPadrao(true)}
   if(id==="tomador"){const prev=S.docs.find(x=>key(x.tomador)===key(ev.target.value)&&x.tomador_cnpj);const ti=$("tomador_cnpj");if(prev&&!ti.value)ti.value=fmtCnpj(prev.tomador_cnpj);tomHint()}
   if(id==="tomador_cnpj"){const cn=normCnpj(ev.target.value);if(cn.length===14){ev.target.value=fmtCnpj(cn);const prev=S.docs.find(x=>x.tomador_cnpj===cn&&x.tomador);const ni=$("tomador");if(prev&&!ni.value)ni.value=prev.tomador}tomHint()}
+  if(id==="sq"){S.sq=ev.target.value;renderSeguradoras($("content"));return}
+  if(id==="cq"){S.cq=ev.target.value;renderCorretoras($("content"));return}
 });
 document.addEventListener("change",ev=>{
   const id=ev.target.id;
@@ -2765,11 +2668,6 @@ document.addEventListener("change",ev=>{
   if(S.dem&&!S.dem.modo&&ev.target.name==="demMo"){demLer();S.dem.mo=ev.target.value;demAplicarModo();renderDem();return}
   if(S.dem&&!S.dem.modo&&(id==="demDe"||id==="demAte")){S.dem[id==="demDe"?"de":"ate"]=ev.target.value;demAtualizar();return}
   if(id==="dvCopia"&&S.dem&&S.dem.envio){demEnvioLer();return}
-  if(S.page==="documentos"&&S.doc&&!S.dem){const G=S.doc,n=ev.target.name;
-    if(n==="docTipo"){if(G.tipo==="exap"||ev.target.value==="exap")G.sel=null;G.tipo=ev.target.value;G.q="";render();return}
-    if(n==="docDmo"){G.dmo=ev.target.value;render();return}
-    if(n==="docPer"){G.per=ev.target.value;render();return}
-    const m={docDde:"dde",docDate:"date",docDe:"de",docAte:"ate",docMes:"mes",docRmes:"rmes"}[id];if(m){G[m]=ev.target.value;if(id==="docMes"&&G.per!=="mes"){G.per="mes";render()}return}}
   if(ev.target.dataset&&ev.target.dataset.dsel!=null&&S.dem){const k=ev.target.dataset.dsel;if(ev.target.checked)S.dem.sel.add(k);else S.dem.sel.delete(k);renderDemTot();return}
   if(id==="extFile"){const f=ev.target.files&&ev.target.files[0];ev.target.value="";if(f)lerExtrato(f);return}
   if(S.dem&&S.dem.modo==="corretor"&&(id==="crDe"||id==="crAte")){S.dem[id==="crDe"?"de":"ate"]=ev.target.value;crAtualizar();return}
