@@ -18,6 +18,8 @@ const SUPABASE_URL = env("SUPABASE_URL");
 const admin = createClient(SUPABASE_URL, env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 const REMETENTE = env("EMAIL_COMISSAO") || "Clube do Seguro Garantia · Comissões <comissao@clubedosegurogarantia.com.br>";
 // as respostas do corretor vão para uma caixa que já existe (padrão: Marcelo)
+// logo do Clube, servida pelo próprio site do Hub (APP_URL é o mesmo secret dos lembretes)
+const LOGO = env("APP_URL") ? env("APP_URL").replace(/\/?$/, "/") + "icons/logo-clube.png" : "";
 const RESPONDER = (env("EMAIL_COMISSAO_RESPOSTA") || "marcelo.queiroz@clubedosegurogarantia.com.br").trim();
 
 const cors = {
@@ -90,9 +92,9 @@ Deno.serve(async (req) => {
   const html = `<!doctype html><html><body style="margin:0;background:#F4F5F7;font-family:Segoe UI,Arial,sans-serif">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F4F5F7;padding:24px 12px"><tr><td align="center">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden">
-    <tr><td style="background:#022D5B;padding:20px 26px;border-bottom:3px solid #B99269">
-      <div style="color:#C7A887;font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:600">Clube do Seguro Garantia</div>
-      <div style="color:#ffffff;font-size:18px;font-weight:600;margin-top:4px">Demonstrativo de pagamento de comissão</div></td></tr>
+    <tr><td style="background:#032E5B;padding:18px 26px 16px;border-bottom:3px solid #B99269">
+      ${LOGO ? `<img src="${LOGO}" width="210" height="59" alt="Clube do Seguro Garantia" style="display:block;border:0;width:210px;height:auto;max-width:100%">` : `<div style="color:#C7A887;font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:600">Clube do Seguro Garantia</div>`}
+      <div style="color:#ffffff;font-size:17px;font-weight:600;margin-top:12px;letter-spacing:.04em">${/A PAGAR/.test(assunto) ? "DEMONSTRATIVO DE COMISSÃO A PAGAR" : "DEMONSTRATIVO DE PAGAMENTO DE COMISSÃO"}</div></td></tr>
     <tr><td style="padding:22px 26px 8px;color:#0D1E36;font-size:14px;line-height:1.6">${corpo}</td></tr>
     <tr><td style="padding:0 26px 22px"><div style="border:1px solid #DCE1E8;border-radius:8px;padding:10px 12px;color:#5A6679;font-size:12px">📎 ${esc(arquivo)} · em anexo</div></td></tr>
     <tr><td style="padding:14px 26px 20px;border-top:1px solid #E6EAF0;color:#5A6679;font-size:12px">Especialistas em Seguro Garantia. Parceiros do corretor de seguros.</td></tr>
