@@ -1315,3 +1315,15 @@ h2 .tag-grupo{font-size:12px;vertical-align:3px}
 .dv-prev-h .meta{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dv-prev-b{flex:1;min-height:0;background:#E9EDF2}
 .dv-prev-b iframe{width:100%;height:100%;border:0;display:block;background:#E9EDF2}
+
+/* ficha da corretora: dados editáveis direto na ficha */
+.ficha .p-body>*{flex-shrink:0}
+.fi-form{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface)}
+.fi-form .f.full{grid-column:1/-1}
+.fi-form input{background:var(--bg);border:1px solid transparent;transition:border-color .15s}
+.fi-form input:hover{border-color:var(--line)}
+.fi-form input:focus{border-color:var(--accent);background:var(--surface)}
+.fi-save{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--warn-bg);border-radius:9px;padding:8px 10px;font-size:13px;font-weight:600}
+.fi-save .spacer{flex:1}
+.fi-nap{align-self:center;margin-right:auto}
+@media (max-width:520px){.fi-form{grid-template-columns:1fr}}

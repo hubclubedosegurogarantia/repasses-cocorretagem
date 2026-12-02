@@ -246,7 +246,7 @@ async function load(){
   await pComp;
   render();
   if(S.ext&&S.ext.fase==="pronto"&&!S.editing&&!S.dem)renderExtrato();
-  else if(S.ficha&&!S.editing&&!S.dem)renderFicha();
+  else if(S.ficha&&!S.editing&&!S.dem&&!S.fiSujo)renderFicha();
   if(S.editing&&S.editing.id&&!S.apolices.find(x=>x.id===S.editing.id)){closePanel(false);toast("Esta apólice foi excluída por outra pessoa.")}
 }
 // Cada parcela vira um item de pagamento (ou recebimento) com os dados da apólice
@@ -1986,7 +1986,25 @@ function fichaCompHTML(x,r){
   return `<section class="fi-comp"><h3 class="fi-h">Demonstrativos enviados por e-mail</h3>
     ${[...porDia].sort((a,b)=>b[0].localeCompare(a[0])).map(([dt,l])=>{const n=new Set(l.map(d=>d.id)).size;return `<div class="cp-pend"><span>Pagamento de <b>${esc(dateBR(dt))}</b> · ${l.length} parcela${l.length>1?"s":""}${n>1?` de ${n} apólices`:""} · <b class="num">${money(l.reduce((s,d)=>s+(Number(d.valor_repasse)||0),0))}</b> · ainda não enviado</span><button class="btn small primary" data-action="fichaComp" data-dt="${esc(dt)}">Enviar</button></div>`}).join("")}
     ${env.length?`<ul class="cp-hist">${env.map(c=>`<li><span>Pagamento de ${esc(c.data_pagamento?dateBR(c.data_pagamento):"—")} · ${(c.parcela_ids||[]).length} parcela${(c.parcela_ids||[]).length>1?"s":""} · ${money(c.valor)}</span><small>enviado em ${esc(dateBR(String(c.enviado_em).slice(0,10)))} para ${esc(c.para)}</small></li>`).join("")}</ul>`:""}</section>`}
-function renderFicha(){
+function fiLer(){const o={};document.querySelectorAll("#fiForm [data-fi]").forEach(i=>o[i.dataset.fi]=i.value.trim());return o}
+function fiMudou(){const x=S.corretoras.find(c=>c.id===S.ficha);if(!x)return false;const o=fiLer();
+  return o.nome!==(x.nome||"")||normCnpj(o.cnpj)!==(x.cnpj||"")||(susepN(o.susep)||"")!==String(x.susep||"")||o.email_repasse.toLowerCase()!==(x.email_repasse||"").toLowerCase()||o.representante!==(x.representante||"")||o.pix!==(x.pix||"")}
+function fiAtualizarBarra(){const m=fiMudou();S.fiSujo=m;S.fiAvisado=false;const b=$("fiSave");if(b)b.hidden=!m}
+async function fiSalvar(){
+  const x=S.corretoras.find(c=>c.id===S.ficha);if(!x)return;const o=fiLer();
+  const cn=normCnpj(o.cnpj),su=susepN(o.susep)||null,em=o.email_repasse.toLowerCase();
+  if(!o.nome){toast("Informe a razão social.");$("fiNome").focus();return}
+  if(cn&&!cnpjValido(cn)){toast("CNPJ inválido. Confira os números ou deixe em branco.");$("fiCnpj").focus();return}
+  const dup=cn&&S.corretoras.find(c=>c.cnpj===cn&&c.id!==x.id);if(dup){toast(`Este CNPJ já está na lista como "${dup.nome}".`);return}
+  const dupS=su&&S.corretoras.find(c=>susepN(c.susep||"")===su&&c.id!==x.id);if(dupS){toast(`Este código SUSEP já está na lista como "${dupS.nome}".`);return}
+  if(em&&!EMAIL_OK(em)){toast("Confira o e-mail para repasses.");$("fiEmail").focus();return}
+  const row={nome:o.nome,cnpj:cn||null,susep:su,email_repasse:em||null,representante:o.representante||null,pix:o.pix||null};
+  const b=document.querySelector("[data-action=fiSalvar]");if(b){b.disabled=true;b.textContent="Salvando…"}
+  const r=await sb.from("corretoras").update(row).eq("id",x.id);
+  if(r.error){toast(errMsg(r.error));if(b){b.disabled=false;b.textContent="Salvar alterações"}return}
+  Object.assign(x,row);S.fiSujo=false;toast("Dados da corretora salvos.");renderFicha();load();
+}
+function renderFicha(){S.fiSujo=false;
   const x=S.corretoras.find(c=>c.id===S.ficha);if(!x){S.ficha=null;$("panelRoot").innerHTML="";return}
   const r=resumoCorretora(x);const pag=r.docs.filter(d=>dirDe(d)==="pagar");
   const aps=[...new Map(r.docs.map(d=>[d.id,d])).values()].sort((a,b)=>String(b.data_emissao||"").localeCompare(String(a.data_emissao||"")));
@@ -1999,9 +2017,17 @@ function renderFicha(){
   <aside class="panel ficha" role="dialog" aria-modal="true" aria-labelledby="fiT">
     <div class="p-head"><h2 id="fiT">${esc(MAI(x.nome))}</h2><button class="iconbtn" data-action="fichaFechar" aria-label="Fechar">✕</button></div>
     <div class="p-body">
-      <dl class="fi-dados"><div><dt>CNPJ</dt><dd class="num">${x.cnpj?esc(fmtCnpj(x.cnpj)):'<span class="warn-txt">não informado</span>'}</dd></div><div><dt>Código SUSEP</dt><dd class="num">${esc(x.susep||"—")}</dd></div><div><dt>Apólices</dt><dd class="num">${r.apolices}</dd></div><div class="fi-mail"><dt>E-mail para repasses</dt><dd>${x.email_repasse?esc(x.email_repasse):'<span class="meta">não informado · use Editar dados</span>'}</dd></div></dl>
+      <div class="fi-form" id="fiForm">
+        <div class="f full"><label for="fiNome">Razão social</label><input id="fiNome" data-fi="nome" value="${esc(x.nome||"")}"></div>
+        <div class="f"><label for="fiCnpj">CNPJ</label><input id="fiCnpj" data-fi="cnpj" class="num" inputmode="numeric" value="${esc(x.cnpj?fmtCnpj(x.cnpj):"")}" placeholder="00.000.000/0000-00"></div>
+        <div class="f"><label for="fiSusep">Código SUSEP</label><input id="fiSusep" data-fi="susep" class="num" inputmode="numeric" value="${esc(x.susep||"")}" placeholder="Só números"></div>
+        <div class="f full"><label for="fiEmail">E-mail para repasses</label><input id="fiEmail" data-fi="email_repasse" type="email" inputmode="email" value="${esc(x.email_repasse||"")}" placeholder="Para onde vai o demonstrativo de pagamento"></div>
+        <div class="f"><label for="fiRep">Representante legal</label><input id="fiRep" data-fi="representante" value="${esc(x.representante||"")}" placeholder="Nome do representante"></div>
+        <div class="f"><label for="fiPix">PIX</label><input id="fiPix" data-fi="pix" value="${esc(x.pix||"")}" placeholder="Chave PIX"></div>
+        <div class="fi-save" id="fiSave" hidden><span>Você alterou os dados da corretora.</span><span class="spacer"></span><button class="btn small ghost" data-action="fiDesfazer">Desfazer</button><button class="btn small primary" data-action="fiSalvar">Salvar alterações</button></div>
+      </div>
       <div class="cd-tot"><div class="out"><span>A pagar em aberto</span><b class="num">${money(r.pagar)}</b></div><div class="in"><span>A receber em aberto</span><b class="num">${money(r.receber)}</b></div></div>
-      <div class="fi-acts"><button class="btn small" data-action="cEditFicha" data-id="${esc(x.id)}">Editar dados</button>${pag.length?`<button class="btn small" data-action="fichaDem">Demonstrativo</button>`:""}${r.docs.length?`<button class="btn small" data-action="fichaExtrato">Extrato</button>`:""}</div>
+      <div class="fi-acts"><span class="meta fi-nap">${r.apolices} apólice${r.apolices!==1?"s":""}</span>${pag.length?`<button class="btn small" data-action="fichaDem">Demonstrativo</button>`:""}${r.docs.length?`<button class="btn small" data-action="fichaExtrato">Extrato</button>`:""}</div>
       ${fichaCompHTML(x,r)}
       <section><h3 class="fi-h">Apólices</h3>${aps.length?`<ul class="fi-list">${aps.map(linhaAp).join("")}</ul>`:'<p class="meta">Nenhuma apólice lançada com esta corretora.</p>'}</section>
     </div></aside>`;
@@ -2574,7 +2600,9 @@ document.addEventListener("click",ev=>{
     case "cCancel":S.cEdit=null;renderCorretoras($("content"));break;
     case "cSave":cSave();break;
     case "cFicha":openFicha(t.dataset.id);break;
-    case "fichaFechar":S.ficha=null;$("panelRoot").innerHTML="";break;
+    case "fichaFechar":if(S.fiSujo&&!S.fiAvisado){S.fiAvisado=true;toast("Há alterações não salvas. Clique em Salvar alterações, ou feche de novo para descartar.");break}S.fiAvisado=false;S.fiSujo=false;S.ficha=null;$("panelRoot").innerHTML="";break;
+    case "fiSalvar":fiSalvar();break;
+    case "fiDesfazer":S.fiSujo=false;renderFicha();break;
     case "cEditFicha":S.ficha=null;$("panelRoot").innerHTML="";S.cEdit={id:t.dataset.id};go("corretoras");break;
     case "fichaDem":{const x=S.corretoras.find(c=>c.id===S.ficha);if(x){const l=resumoCorretora(x).docs.filter(d=>dirDe(d)==="pagar"&&!d.pago);openDem(l.length?l:resumoCorretora(x).docs,{titulo:"Parcelas em aberto",voltar:"ficha"})}break}
     case "toNotif":S.menuOpen=false;go("notificacoes");break;
@@ -2719,7 +2747,8 @@ document.addEventListener("click",ev=>{
   }
 });
 document.addEventListener("keydown",ev=>{
-  if(ev.key==="Escape"){if(S.menuOpen){S.menuOpen=false;renderMenu()}else if(S.sideOpen){S.sideOpen=false;render()}else if(S.imp){S.imp=null;$("panelRoot").innerHTML=""}else if(document.querySelector(".dv-prev"))document.querySelector(".dv-prev").remove();else if(S.dem)demFechar(false);else if(S.editing)closePanel(false);else if(S.ext){S.ext=null;$("panelRoot").innerHTML=""}else if(S.ficha){S.ficha=null;$("panelRoot").innerHTML=""}else if($("panelRoot").innerHTML)closePanel(false)}
+  if(ev.key==="Escape"){if(S.menuOpen){S.menuOpen=false;renderMenu()}else if(S.sideOpen){S.sideOpen=false;render()}else if(S.imp){S.imp=null;$("panelRoot").innerHTML=""}else if(document.querySelector(".dv-prev"))document.querySelector(".dv-prev").remove();else if(S.dem)demFechar(false);else if(S.editing)closePanel(false);else if(S.ext){S.ext=null;$("panelRoot").innerHTML=""}else if(S.ficha){const b=document.querySelector("[data-action=fichaFechar]");if(b)b.click();else{S.ficha=null;$("panelRoot").innerHTML=""}}else if($("panelRoot").innerHTML)closePanel(false)}
+  if(ev.key==="Enter"&&ev.target.dataset&&ev.target.dataset.fi&&S.fiSujo){ev.preventDefault();fiSalvar();return}
   if(ev.key==="Enter"&&["ceNome","ceCnpj","ceSusep","ceEmail"].includes(ev.target.id)){ev.preventDefault();cSave();return}
   if(ev.key==="Enter"&&["seNome","seRazao","seCnpj","seCom"].includes(ev.target.id)){ev.preventDefault();sSave();return}
   if(ev.key==="Enter"&&(["peNome","peCnpj","peSusep"].includes(ev.target.id)||ev.target.dataset.gi!=null)){ev.preventDefault();pSave();return}
@@ -2748,6 +2777,7 @@ document.addEventListener("input",ev=>{
     else if(!S.q.trim()&&S.tab==="apolices"&&S.tabAntes){S.tab=S.tabAntes;S.tabAntes=null;renderRepTabs()}
     const lb=$("listaBtn");if(lb)lb.textContent=S.tab==="apolices"?"":"Ver lista completa";renderContent();return}
   if(id==="dem_adiant"&&S.dem){S.dem.adiant=ev.target.value;renderDemTot();return}
+  if(ev.target.dataset&&ev.target.dataset.fi&&S.ficha){fiAtualizarBarra();return}
   if(id==="sq"){S.sq=ev.target.value;renderSeguradoras($("content"));return}
   if(id==="cq"){S.cq=ev.target.value;renderCorretoras($("content"));return}
   if(!S.editing)return;const d=S.editing.data;
