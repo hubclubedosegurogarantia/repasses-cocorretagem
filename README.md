@@ -341,6 +341,17 @@ O menu lateral tem as páginas abaixo. No celular, ele abre pelo botão ☰.
   - Uma corretora com CNPJ que ainda não está na lista entra sozinha ao salvar a apólice.
   - O fechamento agrupa pelo CNPJ. Por isso, duas grafias do mesmo nome não viram dois corretores.
 
+## Documentos
+
+A aba **Documentos** (logo abaixo de Repasses) junta tudo o que se baixa ou envia ao corretor:
+- **Gerar documento:** escolha Demonstrativo de pagamento, Extrato do corretor, Extrato da apólice ou Relatório mensal,
+  busque a corretora (ou a apólice) e o período, e clique em **Abrir**. Abre o mesmo painel de sempre, com PDF, Excel
+  e, no demonstrativo, **Enviar por e-mail**.
+- **Pagamentos sem demonstrativo enviado:** de todas as corretoras, por dia de pagamento, com o botão **Enviar**.
+- **Últimos envios por e-mail:** quando, para quem, valor e quem enviou.
+
+Os atalhos da ficha da corretora, dos cards de Repasses e da apólice continuam funcionando.
+
 ## Demonstrativo por e-mail ao corretor
 
 Quando o Clube paga um corretor e a baixa é registrada no Hub (Já paguei, Registrar pagamento ou na apólice),
